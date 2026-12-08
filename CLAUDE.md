@@ -157,3 +157,9 @@ lifts with now / next / goal for the end of the block, recovery right now, and n
 `stalled` no longer fires when the lift hit the top of the range last time.
 
 v3.10.1: if last time climbed in weight (10 → 12 → 14 kg), every set is prefilled at the top weight (`climbed` in `plannedSets`), and the target text says to do all sets there.
+
+v3.11.0: every planned set gets the same target weight and reps (`plannedSets` uses `targetFor` for all sets, not a copy of
+each set last time, which turned a tired 12, 12, 7 into 12, 12, 8). Reps aim at the best set last time (`aim` in `targetFor`).
+Session pill counts exercises only ("2 of 5"; "Warm-up" / "Stretch" otherwise). Progress has "Progress check" (`paceCard`,
+`liftPace`): per lift Slow down (went up and reps fell under the range or mostly Tough) / Go heavier (past the range or mostly
+Easy twice) / Stuck / Good pace (e1RM % per week) / Building.

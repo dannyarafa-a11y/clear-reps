@@ -196,10 +196,9 @@ function plannedSets(id,n,wf){
   for(let j=0;j<n;j++){
     const ls=last?.sets[Math.min(j,last.sets.length-1)];
     let w=t.w===""?"":t.w, r=t.r;
-    if(ls&&!t.up){
-      if(e.inc>0&&+ls.w>0) w=climbed&&t.w!==""?+t.w:+ls.w;
-      const lr=+ls.r||0; if(lr>0) r=e.timed?snapR(e,Math.min(Math.max(lr+5,e.r[0]),Math.max(e.r[1],lr))):Math.min(Math.max(lr+1,e.r[0]),e.r[1]);
-    }
+    /* every set aims for the same weight and reps (today's target). Copying each set from last time made a
+       tired last set (12, 12, 7) come back as a lower target (12, 12, 8). Easy / Tough still adjusts live. */
+    if(ls&&!t.up&&e.inc>0&&!(+t.w>0)&&+ls.w>0) w=+ls.w;
     const norm=w;
     if(e.inc===0) w=0; else w=applyWf(id,w,wf??returnState()?.factor);
     out.push({k:uid(),ex:id,w,r,pw:w,rir:"",done:false,...(e.inc!==0&&+norm>0&&+w<+norm?{ow:norm}:{})});
@@ -611,6 +610,35 @@ function planCard(){
     <h4>Next workout: what changes and why</h4>
     ${changes.length?`<ul class="chg">${changes.join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing changed. It runs as planned.</p>`}
   </section>`;
+}
+
+/* ---------- is my progress on track? (Progress) ----------
+   Per lift, from his own log: the last few sessions' top weight, reps at it, and how it felt.
+   Too fast = weight went up and reps fell under the range or it mostly felt Tough.
+   Too slow = past the top of the range, or mostly Easy, without the weight moving.
+   Good = estimated strength (e1RM) rising. For someone coming back, about 1–3% a week is a healthy pace. */
+function liftPace(id){
+  const e=EX[id]; if(!e||e.inc===0) return null;
+  const ss=[]; for(const w of doneWorkouts()){ const s=(w.sets||[]).filter(x=>x.ex===id&&x.done&&+x.w>0); if(s.length) ss.push({date:w.date,s}); if(ss.length>=6) break; }
+  if(ss.length<2) return null;
+  const info=x=>{ const top=Math.max(...x.s.map(s=>+s.w)), at=x.s.filter(s=>+s.w===top), f=k=>x.s.filter(s=>s.feel===k).length/x.s.length;
+    return {top,minR:Math.min(...at.map(s=>+s.r||0)),best:Math.max(...x.s.map(s=>e1rm(+s.w,+s.r))),tough:f("tough"),easy:f("easy"),date:x.date}; };
+  const L=info(ss[0]), P=info(ss[1]), F=info(ss.at(-1)), days=Math.max(7,daysBetween(F.date,L.date)), wk=days/7;
+  const gain=F.best?(L.best-F.best)/F.best:0, perWk=gain/wk, kg=v=>fmtKg(v)+" kg";
+  const pct=v=>`${v>0?"+":""}${Math.round(v*100)}%`;
+  if(L.top>P.top&&(L.minR<e.r[0]||L.tough>=.5)) return {k:"fast",tag:"Slow down",t:`Went up to ${kg(L.top)} and ${L.minR<e.r[0]?`reps dropped to ${L.minR}, under the ${e.r[0]}–${e.r[1]} range`:"most sets felt Tough"}. Stay at ${kg(L.top)} until every set is back in the range.`};
+  if(L.top===P.top&&(L.minR>e.r[1]+1||(L.easy>=.6&&P.easy>=.6))) return {k:"slow",tag:"Go heavier",t:`${L.minR>e.r[1]+1?`${L.minR}+ reps is past the top of the ${e.r[0]}–${e.r[1]} range`:"Most sets felt Easy two times running"} at ${kg(L.top)}. Next time try ${kg(+(L.top+wStep(id)).toFixed(2))}.`};
+  if(stalled(id)) return {k:"stuck",tag:"Stuck",t:`Same weight and reps for three sessions. The app drops it about 10% next time so you can build past it.`};
+  if(perWk>=.005) return {k:"good",tag:"Good pace",t:`About ${pct(gain)} stronger over ${Math.round(wk)>1?Math.round(wk)+" weeks":"a week"} (${pct(perWk)} a week)${perWk>.04?". Fast, which is normal when you're coming back":""}.`};
+  return {k:"steady",tag:"Building",t:`Holding at ${kg(L.top)}. Adding a rep at the same weight is progress too; when every set hits ${e.r[1]}, the weight goes up.`};
+}
+function paceCard(){
+  const cnt={}; doneWorkouts().slice(0,10).forEach(w=>new Set((w.sets||[]).filter(s=>s.done).map(s=>s.ex)).forEach(id=>{ if(EX[id]?.inc>0) cnt[id]=(cnt[id]||0)+1; }));
+  const rows=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(id=>[id,liftPace(id)]).filter(([,p])=>p).slice(0,6);
+  if(!rows.length) return "";
+  return `<section class="card pacecard"><div class="eyebrow">Progress check</div><h3>Am I going up at the right speed?</h3>
+    <p class="small muted" style="margin:0">The rule: stay at a weight until every set hits the top of the range, then go up one step and the reps drop back. Trainers call it double progression. Too fast shows up as reps falling under the range; too slow as sets that feel Easy.</p>
+    <ul class="pace">${rows.map(([id,p])=>`<li><div class="spread"><b>${esc(EX[id].n)}</b><span class="ptag p-${p.k}">${p.tag}</span></div><span class="small muted">${esc(p.t)}</span></li>`).join("")}</ul></section>`;
 }
 
 /* what the app has learned, in plain words, for the Progress tab */

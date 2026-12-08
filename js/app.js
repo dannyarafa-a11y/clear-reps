@@ -550,7 +550,9 @@ function targetFor(exId){
   }
   if(allTop){ const st=wStep(exId), nw=+(w+st).toFixed(1); return {w:nw,r:e.r[0],up:true,short:`${nw} kg · ${range}`,text:`Up ${st} kg. Last time you did ${did} reps at ${fmtKg(w)} kg${over?`, past the top of the ${range} range`:`, the top of the ${range} range`}.`}; }
   if(lastR>=e.r[1]&&top.length<last.sets.length) return {w,r:e.r[1],short:`${w} kg · ${range}`,text:`Last time you worked up to ${fmtKg(w)} kg and got ${lastR} reps. Today do every set at ${fmtKg(w)} kg. When they all hit ${e.r[1]}, the weight goes up.`};
-  return {w,r:Math.min(lastR+1,e.r[1]),short:`${w} kg · ${range}`,text:`Same weight as last time (${did} reps). Try for 1 more rep per set.`};
+  /* aim every set at your best set last time (at least one more than your weakest), so 12, 12, 8 → 12 on all */
+  const maxR=Math.max(...top.map(s=>+s.r||0)), aim=Math.min(Math.max(maxR,lastR+1,e.r[0]),e.r[1]);
+  return {w,r:aim,short:`${w} kg · ${range}`,text:maxR>lastR?`Same weight. Last time ${did} reps: aim for ${aim} on every set. When they all hit ${e.r[1]}, the weight goes up.`:`Same weight as last time (${did} reps). Try for 1 more rep per set.`};
 }
 const youtube = id => "https://www.youtube.com/results?search_query="+encodeURIComponent(EX[id].n+" proper form");
 
@@ -921,7 +923,7 @@ function viewSession(){
   const total=day.ex.length+2, cur=S.step===0?0:S.step===1?1+S.exIdx:S.step===2?total-1:total;
   const exDone=x=>{const ss=w.sets.filter(s=>s.ex===x);return ss.length&&ss.every(s=>s.done);};
   const segs=[`<i class="${S.step>0?"done":S.step===0?"cur":""}"></i>`,...day.ex.map((x,i)=>`<i class="${exDone(x)?"done":""} ${S.step===1&&S.exIdx===i?"cur":""}"></i>`),`<i class="${S.step>2?"done":S.step===2?"cur":""}"></i>`].join("");
-  const bar=`<div class="sbar"><button class="icon" data-act="pause" aria-label="Pause and go home">✕</button><button class="segs" data-act="session-list" aria-label="Exercise list: jump, reorder or remove">${segs}</button><button class="pill quiet num" data-act="session-list">${Math.min(cur+1,total)} of ${total} ☰</button></div>`;
+  const bar=`<div class="sbar"><button class="icon" data-act="pause" aria-label="Pause and go home">✕</button><button class="segs" data-act="session-list" aria-label="Exercise list: jump, reorder or remove">${segs}</button><button class="pill quiet num" data-act="session-list">${S.step===0?"Warm-up":S.step===1?`${S.exIdx+1} of ${day.ex.length}`:"Stretch"} ☰</button></div>`;
   let body="";
   if(S.step===0) body=warmView(day);
   else if(S.step===1) body=day.ex.length?liftView(day,Math.min(S.exIdx,day.ex.length-1)):emptyLiftView();
@@ -1475,6 +1477,7 @@ function viewProgress(){
   return `${notice()}<header class="top"><div class="eyebrow">Consistency beats intensity</div><h1 class="hello">Progress</h1></header>
   ${progressTiles()}
   ${planCard()}
+  ${paceCard()}
   <section class="card"><div class="spread"><h3>Last 8 weeks</h3><span class="small muted">workouts / week</span></div>${weekStrip()}</section>
   <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
     ${logged.length?strengthChart(S.chartEx):`<p class="small muted">After your first couple of workouts, a line shows each lift going up.</p>`}</section>

@@ -734,3 +734,8 @@ ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;f
 .chg li{font-size:14px;line-height:1.4}
 .mchip.tired{box-shadow:inset 0 0 0 2px #F2A516}
 .tired-dot{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 2px #F2A516;vertical-align:middle}
+/* progress check (v3.11.0) */
+.pace{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.pace li{background:var(--surface2);border-radius:16px;padding:10px 12px;display:grid;gap:4px}
+.ptag{font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.p-good{background:var(--mint)}.p-steady{background:#FFF8EC}.p-slow{background:var(--sun)}.p-fast,.p-stuck{background:var(--pink)}
