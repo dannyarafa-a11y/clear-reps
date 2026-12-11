@@ -176,3 +176,10 @@ Monthly report ignores impossible sleep values (the Shortcut sometimes sends a r
 Wild card: `resolveDay` appends one extra finisher to every full-body gym workout (`WILD`, `pickWild`: the one
 done longest ago that his gym has; saved as `w.wild`), so sessions vary while the core lifts repeat.
 New `farmer` (weighted and timed), `kbswing`, `hangraise`, `ballslam`. Refresh is offered every 4 rounds.
+
+v3.13.0: InBody on Progress ("Body composition", in `js/smart.js`). The app can't read photos, so he copies
+`IB_PROMPT`, sends it with a photo of the sheet to an AI, and pastes the reply; `ibParse` reads the
+`key: value` block (tolerant of markdown, units and `?`), drops impossible values and shows a check-before-save
+preview. Tests are check-ins with `kind:"inbody"` and an `ib` object; the sheet's history row is imported as
+`partial` tests. `inbodyCard` shows muscle / fat % / weight with change since the test before, a plain verdict
+(`ibVerdict`), trend lines, left-right balance, and the next test (`ibNext`: every 4 weeks, `IB_EVERY_DAYS`).
