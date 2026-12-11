@@ -217,7 +217,9 @@ function preBrief(w,day){
   const ph=phaseFor(w.n??currentWeek()), st=muscleStatus({skipId:w.id}), ins=bodyInsight(st), free=w.dayId==="free";
   const items=[];
   if(free) items.push(`<li><b>Your own workout${(w.plan||[]).length?": "+esc(w.plan.join(" + ")):""}.</b> Starts empty. Add each exercise as you get to it. The warm-up matches what you picked.</li>`);
-  items.push(`<li><b>${esc(ph.name)}:</b> ${free?"":day.custom||ph.sets<3?`${ph.sets} sets each, `:`${ph.sets} sets on the three main lifts, 2 on the finishers, `}stop each set with ${esc(ph.rir)} reps left in the tank. <span class="muted">Trainers call this reps in reserve.</span></li>`);
+  items.push(`<li><b>${esc(ph.name)}:</b> ${free?"":day.custom||ph.sets<3?`${ph.sets} sets each, `:`${ph.sets} sets on the three main lifts, 2 on the rest, `}${ph.key==="build"?"leave 1 or 2 reps on the early sets and push the last set of each exercise":`stop each set with ${esc(ph.rir)} reps left in the tank`}. <span class="muted">Trainers call the reps you leave reps in reserve.</span></li>`);
+  if(w.wild&&EX[w.wild]) items.push(`<li><b>Today's wild card:</b> ${esc(EX[w.wild].n)}. <span class="muted">A different finisher every workout keeps it fresh while the main lifts stay put. Fancy another? Swap it from its exercise screen.</span></li>`);
+  if((w.groups||[]).length) items.push(`<li><b>Done as pairs:</b> ${esc(w.groups.map(g=>g.map(id=>EX[id]?.n).filter(Boolean).join(" with ")).join("; "))}. Go straight from one to the other, then rest. <span class="muted">Opposite muscles, so it saves time without costing reps. Busy gym? Unpair them from the exercise list.</span></li>`);
   (w.learn||[]).forEach(n=>items.push(`<li>${n.t}</li>`));
   const anyEase=Object.keys(w.eased||{}).length||(w.sets||[]).some(x=>!x.done&&x.ow!=null);
   if(anyEase){ const ids=new Set([...Object.keys(w.eased||{}),...(w.sets||[]).filter(x=>!x.done&&(x.ow!=null||x.ew!=null)).map(x=>x.ex)]), allNormal=[...ids].every(id=>w.unEased?.[id]);
@@ -525,11 +527,18 @@ function feelTrend(id,n=3){
   const all=out.flat(), f=k=>all.filter(s=>s.feel===k).length;
   return {sessions:out, easy:f("easy"), good:f("good"), tough:f("tough"), n:all.length};
 }
-/* stalled: 3 sessions in a row with the same top weight and no more total reps */
+/* too heavy: mostly Tough lately AND the latest session had a set under the bottom of the rep range.
+   Tough with reps in range is good, hard work and is left alone (he trains close to the limit on purpose). */
+function tooHeavy(id){
+  const e=EX[id]; if(!e||e.inc===0) return false; const ft=feelTrend(id,2);
+  return ft.n>=4&&ft.tough/ft.n>=.5&&(ft.sessions[0]||[]).some(s=>(+s.r||0)<e.r[0]);
+}
+/* stalled: 3 sessions in a row with the same top weight and no more reps per set */
 function stalled(id){
   const e=EX[id]; if(!e||e.inc===0) return false;
   const t=feelTrend(id,3).sessions; if(t.length<3) return false; if(targetFor(id).up) return false; /* hit the top last time: weight goes up, not stuck */
-  const top=ss=>Math.max(...ss.map(s=>+s.w||0)), reps=ss=>ss.reduce((a,s)=>a+(+s.r||0),0);
+  /* average reps per set at the top weight: comparing totals called it a stall whenever the latest session simply had fewer sets */
+  const top=ss=>Math.max(...ss.map(s=>+s.w||0)), reps=ss=>{ const at=ss.filter(s=>(+s.w||0)===top(ss)); return at.reduce((a,s)=>a+(+s.r||0),0)/Math.max(1,at.length); };
   return t.every(ss=>top(ss)===top(t[0])) && reps(t[0])<=reps(t[2]);
 }
 /* whole-session feel: your last 2–3 "how was it overall" answers */
@@ -564,7 +573,7 @@ function learnAdjust(ids,baseSets){
   const rd=lowReadiness();
   if(rd&&!ret){ const tail=ids.slice(-2); tail.forEach(id=>{ sets[id]=Math.max(1,sets[id]-1); tag(id,"Your watch shows low recovery today."); }); notes.push({k:"ready",t:`<b>Recovery looks low</b>${rd.sleep!=null&&rd.sleep<6?` (${(+rd.sleep).toFixed(1)} h sleep)`:""}${rd.delta!=null&&rd.delta>=5?` (resting heart rate +${Math.round(rd.delta)})`:""}. One set less on the last two exercises; stop sets at Good.`}); }
   ids.forEach(id=>{ const e=EX[id]; if(!e||e.inc===0) return; const ft=feelTrend(id,2);
-    if(ft.n>=4&&ft.tough/ft.n>=.5&&!ret){ wf[id]=Math.min(wf[id]||1,.92); tag(id,"Most sets felt Tough the last two times."); notes.push({k:"tough",id,t:`<b>${esc(e.n)}:</b> most sets felt tough the last two times, so about 8% lighter today to rebuild reps.`}); }
+    if(tooHeavy(id)&&!ret){ wf[id]=Math.min(wf[id]||1,.92); tag(id,"Reps fell under the range last time."); notes.push({k:"tough",id,t:`<b>${esc(e.n)}:</b> reps fell under ${e.r[0]} last time and most sets felt tough, so about 8% lighter today to rebuild reps.`}); }
     else if(stalled(id)&&!ret){ wf[id]=Math.min(wf[id]||1,.9); tag(id,"Stuck at the same weight for three sessions; a small drop helps you build past it."); notes.push({k:"stall",id,t:`<b>${esc(e.n)} has stalled</b> for three sessions. Dropping about 10% and building back up usually breaks it. If it stalls again, try a swap.`}); }
   });
   return {sets,wf,notes,why};
@@ -614,7 +623,7 @@ function planCard(){
 
 /* ---------- is my progress on track? (Progress) ----------
    Per lift, from his own log: the last few sessions' top weight, reps at it, and how it felt.
-   Too fast = weight went up and reps fell under the range or it mostly felt Tough.
+   Too fast = weight went up and reps fell under the range.
    Too slow = past the top of the range, or mostly Easy, without the weight moving.
    Good = estimated strength (e1RM) rising. For someone coming back, about 1–3% a week is a healthy pace. */
 function liftPace(id){
@@ -626,7 +635,7 @@ function liftPace(id){
   const L=info(ss[0]), P=info(ss[1]), F=info(ss.at(-1)), days=Math.max(7,daysBetween(F.date,L.date)), wk=days/7;
   const gain=F.best?(L.best-F.best)/F.best:0, perWk=gain/wk, kg=v=>fmtKg(v)+" kg";
   const pct=v=>`${v>0?"+":""}${Math.round(v*100)}%`;
-  if(L.top>P.top&&(L.minR<e.r[0]||L.tough>=.5)) return {k:"fast",tag:"Slow down",t:`Went up to ${kg(L.top)} and ${L.minR<e.r[0]?`reps dropped to ${L.minR}, under the ${e.r[0]}–${e.r[1]} range`:"most sets felt Tough"}. Stay at ${kg(L.top)} until every set is back in the range.`};
+  if(L.top>P.top&&L.minR<e.r[0]) return {k:"fast",tag:"Slow down",t:`Went up to ${kg(L.top)} and reps dropped to ${L.minR}, under the ${e.r[0]}–${e.r[1]} range. Stay at ${kg(L.top)} until every set is back in the range.`};
   if(L.top===P.top&&(L.minR>e.r[1]+1||(L.easy>=.6&&P.easy>=.6))) return {k:"slow",tag:"Go heavier",t:`${L.minR>e.r[1]+1?`${L.minR}+ reps is past the top of the ${e.r[0]}–${e.r[1]} range`:"Most sets felt Easy two times running"} at ${kg(L.top)}. Next time try ${kg(+(L.top+wStep(id)).toFixed(2))}.`};
   if(stalled(id)) return {k:"stuck",tag:"Stuck",t:`Same weight and reps for three sessions. The app drops it about 10% next time so you can build past it.`};
   if(perWk>=.005) return {k:"good",tag:"Good pace",t:`About ${pct(gain)} stronger over ${Math.round(wk)>1?Math.round(wk)+" weeks":"a week"} (${pct(perWk)} a week)${perWk>.04?". Fast, which is normal when you're coming back":""}.`};
@@ -650,9 +659,10 @@ function learnedCard(){
   else if(off!==null) rows.push(`<li><b>Last workout ${off===0?"today":off===1?"yesterday":off+" days ago"}.</b> Breaks of 10+ days trigger an easier first session back.</li>`);
   const sf=sessionFeelTrend(); if(sf) rows.push(`<li><b>Session feel:</b> recent workouts felt ${sf==="hard"?"brutal, so the next one is trimmed":"easy, so the next one adds a little"}.</li>`);
   const ids=[...new Set(ws.slice(0,8).flatMap(w=>(w.sets||[]).filter(s=>s.done).map(s=>s.ex)))].filter(id=>EX[id]);
-  const tough0=new Set(ids.filter(id=>{ const f=feelTrend(id,2); return f.n>=4&&f.tough/f.n>=.5; }));
+  const tough0=new Set(ids.filter(tooHeavy));
   const st=ids.filter(id=>stalled(id)&&!tough0.has(id)); if(st.length) rows.push(`<li><b>Stalled:</b> ${esc(st.map(id=>EX[id].n).join(", "))}. Next time drops ~10% to rebuild.</li>`);
-  const tough=ids.filter(id=>{ const f=feelTrend(id,2); return f.n>=4&&f.tough/f.n>=.5; }); if(tough.length) rows.push(`<li><b>Feels hard for you:</b> ${esc(tough.map(id=>EX[id].n).join(", "))}. Weight eases off until it feels Good again.</li>`);
+  const tough=ids.filter(tooHeavy); if(tough.length) rows.push(`<li><b>Too heavy for now:</b> ${esc(tough.map(id=>EX[id].n).join(", "))}. Reps fell under the range, so the weight eases about 8% to rebuild them.</li>`);
+  const hard=ids.filter(id=>{ const f=feelTrend(id,2); return !tooHeavy(id)&&f.n>=4&&f.tough/f.n>=.7; }); if(hard.length) rows.push(`<li><b>You're going all-out on:</b> ${esc(hard.map(id=>EX[id].n).join(", "))}. Reps are holding, so the weight stays. Leave 1 or 2 on the early sets and you'll get more reps on the last.</li>`);
   const easy=ids.filter(id=>{ const f=feelTrend(id,2); return f.n>=4&&f.easy/f.n>=.6; }); if(easy.length) rows.push(`<li><b>Feels easy for you:</b> ${esc(easy.map(id=>EX[id].n).join(", "))}. Weight goes up faster here.</li>`);
   const sp=sorePattern(), soreEx=Object.entries(sp).filter(([id,v])=>v.n>=2&&v.sore/v.n>=.5&&EX[id]).map(([id])=>EX[id].n);
   if(soreEx.length) rows.push(`<li><b>Often leaves you sore:</b> ${esc(soreEx.slice(0,4).join(", "))}. Normal for newer moves; it usually fades in 2–3 weeks.</li>`);
@@ -670,7 +680,7 @@ function monthReport(mk){
   const L=[];
   L.push(`# Clear Reps · monthly training summary · ${label}`,"");
   L.push(`I'm Danny. I'm getting back into the gym after time off, train two to four times a week (often with a personal trainer who picks exercises on the day), and want clarity, steady progress and no injuries. Please analyse this month: what went well, what's lagging or unbalanced, any signs of overdoing it, and 3–5 specific changes for next month (exercises, sets, weights, rest days). Keep it simple and practical.`,"");
-  L.push(`## Program`,`- Plan: a round of four full-body workouts done in order whenever I train (leg lift + push + pull at 3 sets, two finishers at 2 sets), plus "My own" sessions built on the day.`,`- Phases, counted in workouts: first 4 ease in (2 sets, 3–4 reps in reserve), then build (1–3 in reserve), with 2 lighter workouts after every 14.`,`- Current: ${currentWeek()} workouts done in total, ${phaseFor(currentWeek()).name}.`,`- Weights: dumbbell weights are per dumbbell. Feel per set: Easy (4+ reps left) / Good (2–3 left) / Tough (barely).`,"");
+  L.push(`## Program`,`- Plan: a round of four full-body workouts done in order whenever I train (two workouts alternating: leg lift + push + pull at 3 sets, a second leg move and paired finishers at 2 sets; push and pull are supersetted), plus "My own" sessions built on the day.`,`- Phases, counted in workouts: first 4 ease in (2 sets, 3–4 reps in reserve), then build (1–2 in reserve on early sets, last set pushed), with 2 lighter workouts after every 14.`,`- Current: ${currentWeek()} workouts done in total, ${phaseFor(currentWeek()).name}.`,`- Weights: dumbbell weights are per dumbbell. Feel per set: Easy (4+ reps left) / Good (2–3 left) / Tough (barely).`,"");
   if(!ws.length){ L.push("No workouts logged this month."); return L.join("\n"); }
   /* attendance */
   const days=ws.map(w=>w.date), gaps=[]; for(let i=1;i<all.length;i++){ const g=daysBetween(all[i-1].date,all[i].date); if(g>=7&&monthKey(all[i].date)===mk) gaps.push(`${g} days before ${all[i].date}`); }
@@ -703,8 +713,8 @@ function monthReport(mk){
   L.push("");
   /* health */
   const hd=(S.health?.days||[]).filter(d=>monthKey(d.day)===mk);
-  if(hd.length){ const av=k=>{ const v=hd.map(d=>d[k]).filter(x=>x!=null).map(Number); return v.length?(v.reduce((a,b)=>a+b,0)/v.length):null; };
-    L.push(`## Apple Health (Amazfit watch), month averages`,`- Sleep: ${av("sleep_hours")!=null?av("sleep_hours").toFixed(1)+" h":"n/a"} · Resting HR: ${av("resting_hr")!=null?Math.round(av("resting_hr")):"n/a"} · Steps: ${av("steps")!=null?Math.round(av("steps")).toLocaleString("en-US"):"n/a"}`,""); }
+  if(hd.length){ const av=k=>{ const v=hd.map(d=>d[k]).filter(x=>x!=null).map(Number).filter(x=>k!=="sleep_hours"||(x>0&&x<=16)); /* the iPhone Shortcut sometimes sends sleep as a running total: ignore impossible nights */ return v.length?(v.reduce((a,b)=>a+b,0)/v.length):null; };
+    L.push(`## Apple Health (Amazfit watch), month averages`,`- Sleep: ${av("sleep_hours")!=null?av("sleep_hours").toFixed(1)+" h":hd.some(d=>d.sleep_hours!=null)?"n/a (the watch sync is sending impossible sleep totals)":"n/a"} · Resting HR: ${av("resting_hr")!=null?Math.round(av("resting_hr")):"n/a"} · Steps: ${av("steps")!=null?Math.round(av("steps")).toLocaleString("en-US"):"n/a"}`,""); }
   /* body check-ins */
   const ck=(S.checkins||[]).filter(c=>monthKey(c.date)===mk);
   if(ck.length) L.push(`## Body check-ins`,...ck.map(c=>`- ${c.date}: ${[c.weight&&c.weight+" kg",c.waist&&"waist "+c.waist+" cm",c.arm&&"arm "+c.arm+" cm"].filter(Boolean).join(", ")||"photo only"}`),"");

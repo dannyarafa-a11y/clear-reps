@@ -67,6 +67,21 @@ const EX = {
  backext:{n:"Back extension",m:["lower_back"],s:["glutes","hamstrings"],r:[10,15],rest:60,inc:2.5,eq:"45° bench, bodyweight to start",
   cues:["Pad just below the hip bones","Lower with a long spine","Rise until your body is straight, no further"],
   mist:["Swinging up past straight into an arch"],feel:"Lower back and glutes.",swap:"Superman on the floor"},
+ farmer:{n:"Farmer's walk",m:["upper_back"],s:["abs","lower_back"],xm:["Grip"],r:[30,40],timed:true,rest:90,inc:2,eq:"Two heavy dumbbells or kettlebells (weight per hand)",
+  cues:["Pick them up like a deadlift: hips back, flat back","Stand tall, shoulders back and down, ribs over hips","Walk with short, quick steps and squeeze the handles hard"],
+  mist:["Leaning or shrugging up toward the ears","Long strides that make the weights swing"],feel:"Forearms and hands burning, upper back and stomach braced.",swap:"Face pull"},
+ kbswing:{n:"Kettlebell swing",m:["glutes","hamstrings"],s:["lower_back"],r:[12,15],rest:75,inc:4,eq:"One kettlebell (or a dumbbell held by one end)",
+  cues:["Hinge at the hips, hike the bell back between your legs","Snap the hips forward: the bell floats up to chest height","Arms are ropes: the hips do the lifting, not the shoulders"],
+  mist:["Squatting it up and down instead of hinging","Lifting with the arms or leaning back at the top"],feel:"Glutes and the back of the thighs, and you'll be out of breath.",swap:"Hip thrust"},
+ hangraise:{n:"Hanging leg raise",m:["abs"],s:[],r:[8,12],rest:60,inc:0,eq:"Pull-up bar",
+  cues:["Hang with straight arms, shoulders pulled down","Curl the knees up toward the chest, tipping the hips up at the top","Lower slowly so you don't swing"],
+  mist:["Swinging to throw the legs up","Only lifting the thighs without curling the hips"],feel:"Lower stomach, and your grip.",swap:"Cable crunch"},
+ ballslam:{n:"Medicine ball slam",m:["lats","abs"],s:["shoulders"],r:[10,12],rest:60,inc:1,eq:"Medicine ball (one that doesn't bounce much)",
+  cues:["Reach the ball overhead, up on your toes","Throw it into the floor just in front of your feet, as hard as you can","Catch it on the way up and go again"],
+  mist:["Rounding the lower back to pick it up: bend the knees","Holding back instead of throwing hard"],feel:"Stomach and the sides of the back, and you'll be out of breath.",swap:"Cable crunch"},
+ cablecrunch:{n:"Cable crunch",m:["abs"],s:[],r:[10,15],rest:60,inc:2.5,eq:"Cable with rope, kneeling",
+  cues:["Kneel under the high pulley, rope held beside your head","Curl your ribs down toward your hips, rounding the back","Hips stay still: the movement is the spine curling, not sitting back"],
+  mist:["Pulling with the arms or sitting back onto the heels","Going so heavy you can't round the back"],feel:"A hard squeeze in the front of the stomach.",swap:"Dead bug"},
  plank:{n:"Plank",m:["abs"],s:[],r:[30,45],timed:true,rest:45,inc:0,eq:"Floor",
   cues:["Elbows under shoulders","Squeeze glutes, tuck the ribs down","Breathe normally"],
   mist:["Hips sagging","Hips piked high"],feel:"Abs working to hold you flat.",swap:"Knee plank"},
@@ -130,7 +145,7 @@ const GEAR = {
  pecfly:[["pecdeck|cable"],["chestpressm","pushup"]], pushdown:[["cable"],["benchdip"]], curl:[["dumbbells"],["cablecurl"]],
  ohext:[["dumbbells|cable"],["benchdip"]], hammer:[["dumbbells"],["cablecurl"]], pulldown:[["pulldown"],["assistpull","dbpullover"]],
  cablerow:[["cablerow|cable"],["dbrow"]], dbrow:[["dumbbells","bench"],["cablerow"]], facepull:[["cable"],["reversefly"]],
- hipthrust:[["hipthrustm|bench"],["glutebridge"]], backext:[["backextbench"],["superman"]], plank:[[],[]], deadbug:[[],[]],
+ cablecrunch:[["cable"],["deadbug","plank"]], farmer:[["dumbbells|kettlebells"],["kbswing","hangraise","ballslam","facepull","hipthrust"]], kbswing:[["kettlebells|dumbbells"],["farmer","hipthrust","hangraise","ballslam"]], hangraise:[["pullupbar"],["cablecrunch","farmer","kbswing","ballslam"]], ballslam:[["medball"],["farmer","kbswing","hangraise","cablecrunch"]], hipthrust:[["hipthrustm|bench"],["glutebridge"]], backext:[["backextbench"],["superman"]], plank:[[],[]], deadbug:[[],[]],
  gobletsquat:[["dumbbells"],["lunge"]], chestpressm:[["chestpress"],["pushup"]], shpressm:[["shmachine"],[]], assistpull:[["assistpull"],["dbpullover"]],
  glutebridge:[[],[]], superman:[[],[]], pushup:[[],[]], dblegcurl:[["dumbbells","bench"],["bwhamcurl"]], bwhamcurl:[[],[]],
  benchdip:[["bench"],["pushup"]], cablecurl:[["cable"],[]], slcalf:[[],[]], reversefly:[["dumbbells"],[]], dbpullover:[["dumbbells","bench"],[]]
@@ -138,7 +153,7 @@ const GEAR = {
 Object.entries(GEAR).forEach(([k,[needs,alts]])=>{ if(EX[k]){ EX[k].needs=needs; EX[k].alts=alts; } });
 Object.values(EX).forEach(e=>{ e.needs=e.needs||[]; e.alts=e.alts||[]; });
 /* photos: matching Free Exercise DB entry for each built-in exercise, [library id, photo chunk] */
-const EX_LIB = {legpress:["Leg_Press",6],rdl:["Stiff-Legged_Dumbbell_Deadlift",12],lunge:["Dumbbell_Lunges",3],legcurl:["Seated_Leg_Curl",10],shpress:["Dumbbell_Shoulder_Press",3],lateral:["Side_Lateral_Raise",10],calf:["Standing_Calf_Raises",11],dbbench:["Dumbbell_Bench_Press",3],incline:["Incline_Dumbbell_Press",5],pecfly:["Butterfly",1],pushdown:["Triceps_Pushdown_-_Rope_Attachment",12],curl:["Dumbbell_Bicep_Curl",3],ohext:["Cable_Rope_Overhead_Triceps_Extension",2],hammer:["Hammer_Curls",4],pulldown:["Wide-Grip_Lat_Pulldown",13],cablerow:["Seated_Cable_Rows",9],dbrow:["One-Arm_Dumbbell_Row",7],facepull:["Face_Pull",4],hipthrust:["Barbell_Hip_Thrust",0],backext:["Hyperextensions_Back_Extensions",5],plank:["Plank",8],deadbug:["Dead_Bug",2],gobletsquat:["Goblet_Squat",4],chestpressm:["Leverage_Chest_Press",6],shpressm:["Machine_Shoulder_Military_Press",7],glutebridge:["Butt_Lift_Bridge",1],superman:["Superman",12],pushup:["Pushups",8],benchdip:["Bench_Dips",1],cablecurl:["Standing_Biceps_Cable_Curl",11],reversefly:["Reverse_Flyes",9],dbpullover:["Bent-Arm_Dumbbell_Pullover",1]};
+const EX_LIB = {cablecrunch:["Cable_Crunch",1],hangraise:["Hanging_Leg_Raise",4],ballslam:["Overhead_Slam",8],legpress:["Leg_Press",6],rdl:["Stiff-Legged_Dumbbell_Deadlift",12],lunge:["Dumbbell_Lunges",3],legcurl:["Seated_Leg_Curl",10],shpress:["Dumbbell_Shoulder_Press",3],lateral:["Side_Lateral_Raise",10],calf:["Standing_Calf_Raises",11],dbbench:["Dumbbell_Bench_Press",3],incline:["Incline_Dumbbell_Press",5],pecfly:["Butterfly",1],pushdown:["Triceps_Pushdown_-_Rope_Attachment",12],curl:["Dumbbell_Bicep_Curl",3],ohext:["Cable_Rope_Overhead_Triceps_Extension",2],hammer:["Hammer_Curls",4],pulldown:["Wide-Grip_Lat_Pulldown",13],cablerow:["Seated_Cable_Rows",9],dbrow:["One-Arm_Dumbbell_Row",7],facepull:["Face_Pull",4],hipthrust:["Barbell_Hip_Thrust",0],backext:["Hyperextensions_Back_Extensions",5],plank:["Plank",8],deadbug:["Dead_Bug",2],gobletsquat:["Goblet_Squat",4],chestpressm:["Leverage_Chest_Press",6],shpressm:["Machine_Shoulder_Military_Press",7],glutebridge:["Butt_Lift_Bridge",1],superman:["Superman",12],pushup:["Pushups",8],benchdip:["Bench_Dips",1],cablecurl:["Standing_Biceps_Cable_Curl",11],reversefly:["Reverse_Flyes",9],dbpullover:["Bent-Arm_Dumbbell_Pullover",1]};
 Object.entries(EX_LIB).forEach(([k,[lib,c]])=>{ if(EX[k]){ EX[k].lib=lib; EX[k].lc=c; } });
 /* ---------- at home: equipment-free versions of the A–C split ----------
    Bodyweight moves get harder by adding reps, slowing the lowering to 3 seconds, or pausing at the hardest point. */
@@ -232,10 +247,10 @@ const HOME_DAYS = {
  A:{ex:["h_squat","h_split","h_hamwalk","h_slbridge","h_pike","h_ytw","h_calf"],warm:HOME_WARM},
  B:{ex:["h_pushup","h_decline","h_widepush","h_chairdip","h_towelcurl","h_closepush","h_tablecurl"],warm:HOME_WARM},
  C:{ex:["h_tablerow","h_doorrow","h_snow","h_thrust","h_superman","plank","deadbug","h_sideplank"],warm:HOME_WARM},
- "1":{ex:["h_squat","h_pushup","h_tablerow","h_ytw","h_towelcurl"],warm:HOME_WARM},
- "2":{ex:["h_hamwalk","h_pike","h_doorrow","h_chairdip","plank"],warm:HOME_WARM},
- "3":{ex:["h_split","h_decline","h_tablerow","h_thrust","h_snow"],warm:HOME_WARM},
- "4":{ex:["h_slbridge","h_pike","h_doorrow","h_calf","deadbug"],warm:HOME_WARM}
+ "1":{ex:["h_squat","h_pushup","h_tablerow","h_hamwalk","h_ytw","h_chairdip"],warm:HOME_WARM},
+ "2":{ex:["h_slbridge","h_pike","h_doorrow","h_split","h_towelcurl","deadbug","h_calf"],warm:HOME_WARM},
+ "3":{ex:["h_squat","h_pushup","h_tablerow","h_hamwalk","h_ytw","h_chairdip"],warm:HOME_WARM},
+ "4":{ex:["h_slbridge","h_pike","h_doorrow","h_split","h_towelcurl","deadbug","h_calf"],warm:HOME_WARM}
 };
 const atHome = () => S.settings?.where==="home";
 /* what's available right now: My gym list at the gym, nothing but the body (and bands if ticked) at home */
@@ -312,24 +327,44 @@ function zoomOpen(lib,i){
 function zoomClose(){ const z=$("#zoom"); z.hidden=true; z.innerHTML=""; }
 
 /* The plan: a round of four full-body workouts, done in order whenever he trains (no weekly target).
+   Since v3.12 workouts 1/3 and 2/4 are the same two workouts, so every lift and every finisher comes back
+   every second session (finishers that showed up once a round, about every two weeks at his pace, never progressed).
+   Each has both sides of the legs: quads + hamstrings, a push and a pull as a pair, and paired finishers.
    Each one is a leg lift, a push and a pull (the first three, 3 sets) plus two finishers (2 sets).
    The main lifts alternate between two sets, so each comes back every second workout and progress is
    easy to see; the finishers rotate across all four so no two workouts in a round feel the same.
-   BLOCKS are the versions of the round. The app offers the next one about every six rounds
+   BLOCKS are the versions of the round. The app offers the next one about every four rounds
    (settings.block); nothing changes unless he says yes. */
 const FB_WARM=["Leg swings, 10 each leg (front-back and side to side)","Bodyweight squats × 10","Glute bridges × 10","Arm circles, 10 each way","Band pull-aparts × 15"];
 const FB_COOL=["Standing quad stretch","Seated hamstring stretch","Doorway chest stretch","Child's pose with side reach (lats)","Cross-body shoulder stretch"];
 const BLOCKS=[
- {"1":["legpress","dbbench","pulldown","lateral","curl"],
-  "2":["rdl","shpress","cablerow","pushdown","plank"],
-  "3":["legpress","dbbench","pulldown","hipthrust","facepull"],
-  "4":["rdl","shpress","cablerow","calf","deadbug"]},
- {"1":["legpress","incline","pulldown","lateral","hammer"],
-  "2":["rdl","shpress","cablerow","ohext","deadbug"],
-  "3":["legpress","incline","pulldown","hipthrust","reversefly"],
-  "4":["rdl","shpress","cablerow","calf","plank"]}
+ {"1":["legpress","dbbench","cablerow","legcurl","lateral","pushdown"],
+  "2":["rdl","shpress","pulldown","lunge","curl","cablecrunch","calf"],
+  "3":["legpress","dbbench","cablerow","legcurl","lateral","pushdown"],
+  "4":["rdl","shpress","pulldown","lunge","curl","cablecrunch","calf"]},
+ {"1":["legpress","incline","cablerow","legcurl","lateral","ohext"],
+  "2":["rdl","shpress","pulldown","lunge","hammer","cablecrunch","calf"],
+  "3":["legpress","incline","cablerow","legcurl","lateral","ohext"],
+  "4":["rdl","shpress","pulldown","lunge","hammer","cablecrunch","calf"]}
 ];
-const ROUND_LEN=4, MAIN_LIFTS=3, REFRESH_ROUNDS=6;
+/* Positions that are done as a pair in the full-body workouts: the push with the pull (1,2) and the two
+   small finishers (4,5). Alternating opposite muscles with one shared rest saves about ten minutes without
+   costing reps, which is what makes room for a second leg move in every workout. */
+const PAIR_IDX=[[1,2],[4,5]];
+/* The wild card: one extra finisher at the end of every full-body gym workout, and it changes each time, so the
+   core lifts can stay put (that is how he sees progress) without the sessions feeling the same.
+   The next one is whichever he has gone longest without doing, from what his gym has. He can swap it on the day. */
+const WILD=["farmer","kbswing","hangraise","ballslam","facepull","hipthrust"];
+function pickWild(skip=[]){
+  const ok=WILD.filter(id=>EX[id]&&exOK(id)&&!skip.includes(id)); if(!ok.length) return null;
+  const last={}; doneWorkouts().forEach(w=>(w.sets||[]).forEach(s=>{ if(s.done&&ok.includes(s.ex)&&!(s.ex in last)) last[s.ex]=w.date+(w.finishedAt||""); }));
+  return ok.slice().sort((a,b)=>(last[a]||"").localeCompare(last[b]||""))[0];
+}
+function planPairs(day,ids){
+  if(!day||day.custom||splitKind()==="abc") return [];
+  return PAIR_IDX.map(([i,j])=>[ids[i],ids[j]]).filter(([x,y])=>x&&y&&EX[x]&&EX[y]);
+}
+const ROUND_LEN=4, MAIN_LIFTS=3, REFRESH_ROUNDS=4;
 /* the earlier 3-day split, offered in Settings as the other program (settings.split = "abc") */
 const ABC_DAYS=[
  {id:"A",name:"Legs + Shoulders",ex:["legpress","rdl","lunge","legcurl","shpress","lateral","calf"],
@@ -351,13 +386,13 @@ function applyBlock(){
 }
 
 const BASICS = [
- {t:"How hard is hard enough?",b:"Stop each set when you could still do 1 to 3 more clean reps. Trainers call this reps in reserve, or RIR: RIR 2 means two more were possible. That is hard enough to make progress and far enough from failure that you recover for next time. Easy, Good and Tough are the same idea: Good means 2 or 3 left."},
+ {t:"How hard is hard enough?",b:"On your early sets, stop when you could still do 1 or 2 more clean reps. Trainers call this reps in reserve, or RIR. Then push the last set of each exercise as far as good form allows. Going all-out on every set feels productive, but it costs you reps on the sets that follow (12, 12, 4 instead of 12, 12, 10), so you end up doing less work. Tap Good for 2 or 3 left and Tough for 0 or 1: Tough with your reps still in the range is good work, and the app only eases the weight when reps fall under the range."},
  {t:"How many sets is right?",b:"Count hard sets per muscle per week. Under about 4 does very little. 4 to 10 is the comeback zone and fine for the first months. 10 to 20 is where most people grow best. Past about 20, extra sets mostly add fatigue. The map at the top of this page shows where each muscle stands over the last 7 days."},
  {t:"Why full body, and why a round of four?",b:"A muscle grows best when it is trained two or three times a week, not once. So every workout has a leg lift, a push and a pull, and takes about 45 minutes. The emphasis alternates: front of the legs, chest and lats one day; back of the legs, shoulders and upper back the next. The four workouts are done in order whenever you train, so a missed day never breaks the plan."},
- {t:"Why the main lifts repeat",b:"You get better at a lift by practising it, and you can only see progress if you repeat it. So each main lift comes back every second workout. The two smaller finishers at the end rotate, which keeps the workouts from feeling the same. About every six rounds the app offers a refresh: new finishers and one main lift swapped for a close cousin."},
+ {t:"Why the main lifts repeat",b:"You get better at a lift by practising it, and you can only see progress if you repeat it. So the round is two workouts that alternate: every lift, including the small finishers, comes back every second session. Each workout trains both sides of the legs, a push and a pull, and a few small muscles. The last move of each gym workout is a wild card that changes every time (farmer's walk, kettlebell swing, hanging leg raise and so on, from what your gym has), and you can swap it on the day. About every four rounds the app also offers a refresh: one main lift and a couple of finishers swapped for close cousins."},
  {t:"Warm-up vs stretching",b:"Before lifting: 5 minutes of easy cardio, then moving stretches (swings, circles, light reps). Long static holds before lifting don't help and can make you slightly weaker. After the session: static holds of 30 to 45 seconds for the muscles you trained."},
  {t:"When to add weight",b:"Each exercise has a rep range, like 8 to 12. Keep the weight the same and add reps each session. When every set hits the top of the range with good form, add the smallest jump next time and start back at the bottom of the range. This is called double progression. The app tells you which case you're in."},
- {t:"Rest between sets",b:"About 2 minutes for big lifts (presses, rows, leg press, deadlifts). 60 to 90 seconds for small ones (curls, raises). Short rests feel productive but cost you reps on the next set. The timer starts each time you log a set."},
+ {t:"Rest between sets",b:"About 2 minutes for big lifts (presses, rows, leg press, deadlifts), and 3 minutes after a set you logged as Tough. 60 to 90 seconds for small ones (curls, raises). Short rests feel productive but cost you reps on the next set. The exception is a pair: a push with a pull, or two small finishers. Because they use opposite muscles you can go straight from one to the other and rest once after both, which saves about ten minutes a workout. If the gym is busy, unpair them from the exercise list. The timer starts each time you log a set."},
  {t:"Good pain, bad pain",b:"Burning in the muscle and next-day soreness are normal. Sharp, pinching or joint pain is not: stop that exercise, try the listed swap, and tell your trainer."},
  {t:"Easing in, building, and lighter workouts",b:"Your first four workouts ease in: 2 sets per exercise, stopping with 3 or 4 reps left. After that you build: 3 sets on the main lifts, 2 on the finishers, stopping with 1 to 3 left. After every 14 building workouts the app gives you two lighter ones (trainers call this a deload) so joints and tendons catch up with the muscles."}
 ];
@@ -393,7 +428,7 @@ function phaseFor(n){
   if(n<4) return {key:"ease",name:"Easing in",sets:2,rir:"3–4",note:"Leave 3 or 4 reps in the tank. You're rebuilding the habit and the joints, not testing yourself."};
   const k=(n-4)%16;
   if(k>=14) return {key:"deload",name:"Lighter workout",sets:2,rir:"4",note:"Same exercises, about 10% lighter, 2 sets. Two easy workouts so your joints catch up: you'll come back stronger."};
-  return {key:"build",name:"Building",sets:3,rir:"1–3",note:"Most sets should end with 1 to 3 reps left. Chase the targets each session."};
+  return {key:"build",name:"Building",sets:3,rir:"1–2",note:"Leave 1 or 2 reps on your early sets, then push the last set of each exercise as far as good form allows."};
 }
 /* kept under its old name because the whole app calls it: now "workouts finished so far" */
 function currentWeek(){ return S.workouts.filter(w=>w.status==="done").length; }
@@ -417,7 +452,9 @@ function resolveDay(day){
     const alt=(EX[id]?.alts||[]).find(a=>EX[a]&&exOK(a,g)&&!ex.includes(a)&&!day.ex.includes(a));
     if(alt){ ex.push(alt); swaps[alt]=id; } else { ex.push(id); missing.push(id); }
   });
-  return {ex,swaps,missing};
+  const wild=(!day.custom&&!day.home&&splitKind()!=="abc"&&(day.ex||[]).length)?pickWild(ex):null;
+  if(wild) ex.push(wild);
+  return {ex,swaps,missing,wild};
 }
 function canSave(){ if(S.dbState==="on"&&S.canWrite) return true; toast("Still loading. One second."); return false; }
 async function writeSettings(){
@@ -454,7 +491,7 @@ function applyCustomEx(){
   Object.entries(S.settings?.customEx||{}).forEach(([id,c])=>{ if(id.startsWith("cx_")&&c) EX[id]=makeEx(c); });
   Object.entries(S.settings?.libEx||{}).forEach(([id,r])=>{ if(id.startsWith("lx_")&&r&&r.id) EX[id]=libToEx(r); });
 }
-function ensureEx(id){ if(id&&!EX[id]) EX[id]={...makeEx({n:"Custom exercise"}),m:[],feel:"",placeholder:true}; }
+function ensureEx(id,name){ if(id&&!EX[id]) EX[id]={...makeEx({n:name||"Custom exercise"}),m:[],feel:"",placeholder:true}; else if(id&&name&&EX[id].placeholder&&EX[id].n==="Custom exercise") EX[id].n=name; }
 function warmCoolFor(ids){
   const ms=new Set(ids.flatMap(id=>EX[id]?.m||[]));
   let best=null, bs=0;
@@ -482,7 +519,8 @@ const usingCustom = () => !!S.settings?.useCustom && customDays().some(d=>d.ex.l
 const planDays = () => usingCustom()?customDays().filter(d=>d.ex.length):DAYS.map(homeDay);
 const dayTag = d => d?.custom?"My workout":splitKind()==="abc"?`Day ${d?.id} of 3`:`Workout ${d?.id} of ${ROUND_LEN}`;
 /* built-in days: the first three are main lifts (the phase's sets), the rest are finishers (2 at most) */
-const setsFor = (d,id,ph) => (d.custom&&+d.sets?.[id]>0)?+d.sets[id]:(!d.custom&&splitKind()!=="abc"&&d.ex.indexOf(id)>=MAIN_LIFTS?Math.min(2,ph.sets):ph.sets);
+/* an id that isn't in the day's own list is the wild card, which also gets 2 */
+const setsFor = (d,id,ph) => (d.custom&&+d.sets?.[id]>0)?+d.sets[id]:(!d.custom&&splitKind()!=="abc"&&(id==null||d.ex.indexOf(id)<0||d.ex.indexOf(id)>=MAIN_LIFTS)?Math.min(2,ph.sets):ph.sets);
 const wLabel = w => { if(w.dayId==="free") return w.dayName||"Free session"; const d=dayById(w.dayId); return d?d.name:(w.dayName||"Workout"); };
 /* the day as it's actually being done: uses the swapped list saved on the workout */
 function sessionDay(w){
@@ -535,7 +573,7 @@ function targetFor(exId){
     if(e.inc===0) return {w:0,r:e.r[0],short:`${range}${e.per?" "+e.per:""}`,text:"First time. Focus on form."};
     const g=guessWeight(exId);
     if(g) return {w:g.w,r:e.r[0],guess:true,short:`~${fmtKg(g.w)} kg · ${range}`,text:`First time. A starting guess from your ${g.from}. Do the first set, then tap Easy or Tough and the next one adjusts.`};
-    return {w:"",r:e.r[0],short:`Find your weight · ${range}`,text:`Pick a weight you could lift about ${e.r[1]+3} times. Too easy? Tap Easy and the next set goes up.`};
+    return {w:"",r:e.r[0],short:`Find your weight · ${range}`,text:e.timed?`Pick a weight you can keep hold of for about ${e.r[1]} seconds. Too easy? Tap Easy and the next set goes up.`:`Pick a weight you could lift about ${e.r[1]+3} times. Too easy? Tap Easy and the next set goes up.`};
   }
   const w=Math.max(...last.sets.map(s=>+s.w||0));
   const top=last.sets.filter(s=>(+s.w||0)===w);
@@ -710,8 +748,10 @@ function roundDots(r){
   return Array.from({length:r.len},(_,i)=>`<i class="${i<r.idx?"done":i===r.idx?"next":""}"></i>`).join("");
 }
 /* rough length: each set is its rest plus about 45 seconds of work, plus warm-up and stretching */
-function estMins(ids,setsBy){
-  const secs=ids.reduce((a,id)=>a+(setsBy[id]||0)*((EX[id]?.rest||90)+45),0);
+function estMins(ids,setsBy,pairs=[]){
+  /* in a pair the first move has no rest of its own: you go straight to its partner */
+  const noRest=new Set(pairs.map(p=>p[0]));
+  const secs=ids.reduce((a,id)=>a+(setsBy[id]||0)*((noRest.has(id)?15:(EX[id]?.rest||90))+45),0);
   return Math.max(10,Math.round((secs/60+8+5)/5)*5);
 }
 const lc1 = t => t.charAt(0).toLowerCase()+t.slice(1);
@@ -722,7 +762,7 @@ function movesLine(day,ids){
   if(day.custom||n.length<=MAIN_LIFTS){ const show=n.slice(0,4).map((t,i)=>i?lc1(t):t); return n.length>4?show.join(", ")+` and ${n.length-4} more.`:listAnd(show)+"."; }
   return listAnd(n.slice(0,MAIN_LIFTS).map((t,i)=>i?lc1(t):t))+", then "+listAnd(n.slice(MAIN_LIFTS).map(lc1))+" to finish.";
 }
-/* a refresh is offered after about six rounds on the same block; nothing changes unless he says yes */
+/* a refresh is offered after about four rounds on the same block; nothing changes unless he says yes */
 function refreshDue(){
   if(usingCustom()||S.active||splitKind()==="abc") return null;
   const done=doneWorkouts().filter(w=>DAYS.some(d=>d.id===w.dayId)).length;
@@ -751,7 +791,7 @@ function viewToday(){
   const adj=planAdjust(day,res,ph), adjBy=Object.fromEntries(adj.map(a=>[a.ex,a.to]));
   const lrnH=learnAdjust(res.ex,Object.fromEntries(res.ex.map((id,i)=>[id,adjBy[id]??setsFor(day,day.ex[i],ph)])));
   const nSwap=Object.keys(res.swaps).length;
-  const mins=estMins(res.ex,lrnH.sets);
+  const mins=estMins(res.ex,lrnH.sets,planPairs(day,res.ex));
   const can=S.dbState==="on"&&S.canWrite;
   const date=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"});
   const name=S.settings?.name||"Danny";
@@ -787,7 +827,7 @@ function viewToday(){
 function dayCard(d,ph,can,nid){
   const res=resolveDay(d);
   const rows=res.ex.map((id,i)=>{ const e=EX[id], orig=d.ex[i];
-    const tag=res.swaps[id]?`<em class="swp">instead of ${esc(EX[orig].n)}</em>`:res.missing.includes(id)?`<em class="swp miss">Needs ${esc(missingGear(id).join(", "))}</em>`:"";
+    const tag=res.swaps[id]?`<em class="swp">instead of ${esc(EX[orig].n)}</em>`:res.missing.includes(id)?`<em class="swp miss">Needs ${esc(missingGear(id).join(", "))}</em>`:id===res.wild?`<em class="swp">wild card · changes every workout</em>`:"";
     return `<button data-act="ex-info" data-ex="${esc(id)}"><span class="exn">${esc(e.n)}${tag}</span><span>${setsFor(d,orig,ph)} sets of ${e.r[0]}–${e.r[1]}${e.timed?"s":""}</span></button>`; }).join("");
   const primary=d.id===nid?"primary":"";
   const acts=d.custom
@@ -799,7 +839,7 @@ function dayCard(d,ph,can,nid){
 }
 function pickDaySheet(){
   const ph=phaseFor(currentWeek()), can=S.dbState==="on"&&S.canWrite&&!S.active, nid=nextDay().id, cds=customDays(), uc=usingCustom();
-  const plan=`<div class="stack-l"><div><h3>The plan</h3><p class="muted small">${splitKind()==="abc"?"A 3-day split: legs and shoulders, chest and arms, back, glutes and core. Do them in order, whenever you train.":"A round of four full-body workouts. Do them in order, whenever you train. The first three moves are the main lifts; the last two are finishers."}</p></div>${DAYS.map(d=>dayCard(d,ph,can,nid)).join("")}
+  const plan=`<div class="stack-l"><div><h3>The plan</h3><p class="muted small">${splitKind()==="abc"?"A 3-day split: legs and shoulders, chest and arms, back, glutes and core. Do them in order, whenever you train.":"A round of four full-body workouts. Do them in order, whenever you train. Workouts 1 and 3 are the same, and so are 2 and 4, so every lift comes back every second session. The first three moves are the main lifts at 3 sets; the rest get 2. The push and pull are done as a pair, and so are the two small finishers. The last move is a wild card that changes every workout."}</p></div>${DAYS.map(d=>dayCard(d,ph,can,nid)).join("")}
     <button class="btn block" data-act="split" data-v="${splitKind()==="abc"?"full4":"abc"}">${splitKind()==="abc"?"Switch to the 4 full-body workouts":"Switch to the 3-day split (A / B / C)"}</button></div>`;
   const mine=`<div class="stack-l"><div><h3>My workouts</h3><p class="muted small">${cds.length?"Workouts you made yourself.":"Make your own from any exercises. Handy if your trainer gave you a plan."}</p></div>
     ${cds.map(d=>dayCard(d,ph,can,nid)).join("")}
@@ -1081,6 +1121,7 @@ function loggerHTML(day,idx){
   const qw=bw?[]:recentWeights(id);
   const logger=cur?`<section class="logger">
       <div class="spread"><div class="setlabel">Set ${ci+1} <span class="muted">of ${sets.length}</span></div><div class="setpips">${pips}</div></div>
+      ${sets.length>1&&ci===sets.length-1&&!S.hint&&phaseFor(w.n??currentWeek()).key==="build"?`<div class="hint">Last set. Push this one as far as good form allows.</div>`:""}
       ${mates.length?`<div class="hint grp">Superset with ${esc(mates.join(" + "))} · no rest in between</div>`:""}
       ${S.hint?`<div class="hint">${esc(S.hint)}</div>`:""}
       <div class="steppers ${bw?"one":""}">
@@ -1759,11 +1800,13 @@ document.addEventListener("click",async ev=>{
       else if(e.inc>0 && fl.k==="tough" && +s.r<e.r[0]){ nxt.w=Math.max(0,+(+s.w-wStep(s.ex)).toFixed(1)); S.hint=`Dropping to ${fmtKg(nxt.w)} kg to stay in range`; }
       else if(e.inc===0 && fl.k==="easy"){ nxt.r=snapR(e,+s.r+repStep(e)*(e.timed?2:2)); S.hint=`That was easy, so next set is ${nxt.r} ${e.timed?"seconds":"reps"}`; }
       else if(e.inc===0 && fl.k==="tough" && +s.r<e.r[0]){ nxt.r=snapR(e,+s.r); S.hint=`Next set: aim for ${nxt.r}${e.timed?"s":""} again. Rest fully first.`; }
-      else if(fl.k==="good") S.hint="Right on target. Same again.";
-      else if(fl.k==="tough") S.hint="Good effort. Same weight, rest fully.";
+      else if(fl.k==="good") S.hint=S.active.sets.filter(x=>x.ex===s.ex&&!x.done).length===1?"Right on target. One set left: push that one as far as good form allows.":"Right on target. Same again.";
+      else if(fl.k==="tough") S.hint=S.active.sets.filter(x=>x.ex===s.ex&&!x.done).length>1?"That was all-out. Rest fully, and leave 1 or 2 in the tank on this one: save the push for your last set.":"Good effort. Rest fully, then give the last set everything.";
     }
     const day=sessionDay(S.active), ni=day.ex.indexOf(s.ex)+1;
     const nextTxt=nxt?`Next: set ${S.active.sets.filter(x=>x.ex===s.ex).indexOf(nxt)+1}${e.inc>0?" · "+fmtKg(nxt.w)+" kg":""}`:(day.ex[ni]?`Next: ${EX[day.ex[ni]].n}`:"Next: stretch");
+    /* big lifts get 3 minutes after an all-out set: longer rests hold the reps up on the next one */
+    const restSec=fl.k==="tough"&&e.rest>=120?Math.max(e.rest,180):e.rest;
     /* supersets: alternate through the group with no rest, rest once the round is done */
     const grp=groupOf(s.ex);
     if(grp){
@@ -1772,11 +1815,11 @@ document.addEventListener("click",async ev=>{
       let jump=null; for(let k=1;k<order.length;k++){ const o=order[(pos+k)%order.length]; if(doneN(o)<dA&&S.active.sets.some(x=>x.ex===o&&!x.done)){ jump=o; break; } }
       if(jump){ stopRest(); S.hint=`Superset · straight on to ${EX[jump].n}, no rest`; go(()=>{ S.exIdx=day.ex.indexOf(jump); }); clearTimeout(saveT); saveActive(); return; }
       const first=order.find(o=>S.active.sets.some(x=>x.ex===o&&!x.done));
-      startRest(e.rest,"Rest · round done",first?`Next: ${EX[first].n}`:nextTxt);
+      startRest(restSec,"Rest · round done",first?`Next: ${EX[first].n}`:nextTxt);
       if(first&&first!==s.ex){ S.hint=""; go(()=>{ S.exIdx=day.ex.indexOf(first); }); } else updateLogger();
       clearTimeout(saveT); saveActive(); return;
     }
-    startRest(e.rest,"Rest",nextTxt);
+    startRest(restSec,restSec>e.rest?"Rest · 3 min after a tough set":"Rest",nextTxt);
     updateLogger(); clearTimeout(saveT); saveActive();
   }
   else if(a==="add-set"){
@@ -1796,6 +1839,8 @@ document.addEventListener("click",async ev=>{
   else if(a==="finish"){
     const w=S.active; w.status="done"; w.finishedAt=new Date().toISOString(); w.durationMin=Math.max(1,Math.round((Date.now()-new Date(w.startedAt).getTime())/6e4));
     w.sets=w.sets.filter(s=>s.done);
+    /* keep each exercise's name on the workout itself: custom ones live in settings, which another device can overwrite */
+    w.names=Object.fromEntries([...new Set(w.sets.map(s=>s.ex))].filter(id=>EX[id]&&!EX[id].placeholder).map(id=>[id,EX[id].n]));
     if(w.dayId==="free") w.dayName=freeName(w);
     await saveActive(); S.workouts=[w,...S.workouts.filter(x=>x.id!==w.id)]; S.active=null; S.paused=false; S.step=0; stopRest(); try{wake?.release();}catch(e){}
     const nW=doneWorkouts().filter(x=>daysBetween(x.date,todayISO())<7).length;
@@ -2209,7 +2254,8 @@ async function startSession(dayId){
   const eased={};
   res.ex.forEach((id,i)=>{ const full=setsFor(day,day.ex[i],ph), less=Math.max(0,full-lrn.sets[id]), lighter=sets.some(x=>x.ex===id&&x.ow!=null);
     if(less||lighter) eased[id]={sets:less,why:[...(lrn.why[id]||[]),...adjust.filter(a=>a.ex===id&&a.to<a.from).map(a=>a.why)]}; });
-  S.active={id:uid(),status:"active",where:atHome()?"home":"gym",dayId,dayName:day.name,week:wk,n:wk,date:todayISO(),startedAt:new Date().toISOString(),exList:res.ex,swaps:res.swaps,missing:res.missing,adjust,learn,eased,sets,warm:{},cool:{}};
+  S.active={id:uid(),status:"active",where:atHome()?"home":"gym",dayId,dayName:day.name,week:wk,n:wk,date:todayISO(),startedAt:new Date().toISOString(),exList:res.ex,swaps:res.swaps,missing:res.missing,adjust,learn,eased,sets,warm:{},cool:{},...(res.wild?{wild:res.wild}:{})};
+  { const g=planPairs(day,res.ex).filter(p=>p.every(id=>sets.some(x=>x.ex===id))); if(g.length) S.active.groups=g; }
   S.step=0; S.exIdx=0; S.hint=""; S.paused=false; S.view="today"; render(); window.scrollTo(0,0);
   await saveActive();
   requestWake();
@@ -2244,7 +2290,7 @@ render();
   S.settings=await Store.getSettings(); applyCustomEx(); applyBlock();
   const takeWorkouts=list=>{
     S.workouts=list.sort((a,b)=>String(b.date+(b.startedAt||"")).localeCompare(a.date+(a.startedAt||"")));
-    S.workouts.forEach(w=>{ (w.sets||[]).forEach(s=>ensureEx(s.ex)); (w.exList||[]).forEach(ensureEx); });
+    S.workouts.forEach(w=>{ (w.sets||[]).forEach(s=>ensureEx(s.ex,w.names?.[s.ex])); (w.exList||[]).forEach(id=>ensureEx(id,w.names?.[id])); });
     const act=S.workouts.find(w=>w.status==="active");
     if(act && !S.active){ S.active=JSON.parse(JSON.stringify(act)); S.paused=S.view!=="today"; S.step=(act.sets||[]).some(s=>s.done)?1:0; const dd=sessionDay(act); S.exIdx=Math.max(0,dd.ex.findIndex(x=>(act.sets||[]).some(s=>s.ex===x&&!s.done))); }
   };
