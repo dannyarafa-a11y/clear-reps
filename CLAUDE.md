@@ -47,7 +47,7 @@ on his iPhone as a home-screen app. He usually tests on the phone, often mid-wor
 - **The plan:** a round of four full-body workouts (`DAYS`, ids "1"–"4"), done in order whenever he
   trains; there is no weekly target. Each is a leg lift, a push and a pull (3 sets) plus two finishers
   (2 sets, `setsFor`). Main lifts alternate between two sets so each returns every second workout.
-  `BLOCKS` holds the versions of the round; `refreshDue` offers the next one after six rounds
+  `BLOCKS` holds the versions of the round; `refreshDue` offers the next one after four rounds
   (`settings.block`, `settings.blockStart`) and nothing changes unless he accepts. Old A/B/C workouts
   keep their saved `dayName` in history.
 - **Progression:** each set starts from the matching set last time (`plannedSets`); weight goes
@@ -163,3 +163,16 @@ each set last time, which turned a tired 12, 12, 7 into 12, 12, 8). Reps aim at 
 Session pill counts exercises only ("2 of 5"; "Warm-up" / "Stretch" otherwise). Progress has "Progress check" (`paceCard`,
 `liftPace`): per lift Slow down (went up and reps fell under the range or mostly Tough) / Go heavier (past the range or mostly
 Easy twice) / Stuck / Good pace (e1RM % per week) / Building.
+
+v3.12.0 (Dec 2026, from his November and December summaries): the round is now two workouts alternating
+(1 = 3, 2 = 4), six or seven moves each: a leg lift, a push and pull done as a built-in pair (`PAIR_IDX`,
+`planPairs`, set as `w.groups` in `startSession`), a second leg move so quads and hamstrings are both trained
+every session, and paired finishers. Every finisher now returns every second session. New `cablecrunch`.
+Effort rule: leave 1 or 2 reps on early sets, push the last set; 3 minutes rest after a Tough set on a big lift.
+Tough alone no longer eases the weight: `tooHeavy` needs reps under the range in the latest session.
+`stalled` compares reps per set, not totals (a session with fewer sets used to count as a stall).
+Workouts save `names` so exercises made on another device stop showing as "Custom exercise".
+Monthly report ignores impossible sleep values (the Shortcut sometimes sends a running total).
+Wild card: `resolveDay` appends one extra finisher to every full-body gym workout (`WILD`, `pickWild`: the one
+done longest ago that his gym has; saved as `w.wild`), so sessions vary while the core lifts repeat.
+New `farmer` (weighted and timed), `kbswing`, `hangraise`, `ballslam`. Refresh is offered every 4 rounds.
