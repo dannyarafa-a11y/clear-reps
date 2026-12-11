@@ -183,3 +183,13 @@ v3.13.0: InBody on Progress ("Body composition", in `js/smart.js`). The app can'
 preview. Tests are check-ins with `kind:"inbody"` and an `ib` object; the sheet's history row is imported as
 `partial` tests. `inbodyCard` shows muscle / fat % / weight with change since the test before, a plain verdict
 (`ibVerdict`), trend lines, left-right balance, and the next test (`ibNext`: every 4 weeks, `IB_EVERY_DAYS`).
+v3.14.0: Progress is four short pages behind a sticky segmented control (`S.progTab`, saved as `cr_prog`):
+Overview (tiles, highlights, 8 weeks, plan), Lifts (strength chart, pace, what the app noticed), Health (InBody,
+body check-in, Apple Health), Log (history, backup & sync). Sign-in jumps set `progTab="log"`. Detail is folded
+behind taps (`details.acc`, "Show more") rather than deleted. InBody is a small dashboard: score ring, icon tiles,
+one date-spaced chart with a Muscle / Body fat / Weight switch (`ibChart`, `S.ibMetric`), next test; the full
+report (`ibReportSheet`) adds a make-up bar, range bars against the sheet's normal bands (`ibRanges`, by
+`settings.figure`), part-by-part tiles and icon tiles. `IB_PROMPT` now reads the whole sheet.
+Body check-in takes several photos (`photoIds`; `photoId` stays as the first for old data), shrunk to 1600 px
+before saving. Photos are hidden and not loaded until he taps Show (`S.showPhotos`). `photoCompareSheet` compares
+two photos side by side, press-and-hold to swap, or overlaid with a fade slider (`S.cmp`).
