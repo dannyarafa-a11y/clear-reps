@@ -1505,7 +1505,7 @@ function viewProgress(){
   /* the chart opens on the lift he's done most often lately, unless he picked one */
   if(logged.length&&(!S.chartPicked||!logged.includes(S.chartEx))){ const n={}; doneWorkouts().slice(0,10).forEach(w=>new Set((w.sets||[]).filter(s=>s.done).map(s=>s.ex)).forEach(ex=>n[ex]=(n[ex]||0)+1));
     S.chartEx=logged.slice().sort((a,b)=>(n[b]||0)-(n[a]||0))[0]; }
-  const cks=S.checkins.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const cks=S.checkins.filter(c=>c.kind!=="inbody").sort((a,b)=>b.date.localeCompare(a.date)); /* InBody tests have their own card */
   const lastW=cks.find(c=>c.weight), firstW=cks.slice().reverse().find(c=>c.weight);
   const photos=cks.filter(c=>c.photoId).slice(0,9);
   const hist=doneWorkouts().slice(0,12).map(w=>{
@@ -1522,6 +1522,7 @@ function viewProgress(){
   <section class="card"><div class="spread"><h3>Last 8 weeks</h3><span class="small muted">workouts / week</span></div>${weekStrip()}</section>
   <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
     ${logged.length?strengthChart(S.chartEx):`<p class="small muted">After your first couple of workouts, a line shows each lift going up.</p>`}</section>
+  ${inbodyCard()}
   <section class="card"><div class="spread"><h3>Body check-in</h3>${lastW?`<span class="pill quiet num">${lastW.weight} kg${firstW&&firstW!==lastW?` · ${(lastW.weight-firstW.weight>=0?"+":"")+(lastW.weight-firstW.weight).toFixed(1)}`:""}</span>`:""}</div>
     ${S.showCheckin?`<p class="small muted">Every two weeks, same time of day. Photos in the same spot and light.</p>
     <div class="grid3"><label class="f" for="ck-w">Weight kg<input id="ck-w" inputmode="decimal"></label><label class="f" for="ck-waist">Waist cm<input id="ck-waist" inputmode="decimal"></label><label class="f" for="ck-arm">Arm cm<input id="ck-arm" inputmode="decimal"></label></div>
@@ -1703,6 +1704,13 @@ document.addEventListener("click",async ev=>{
   else if(a==="redo"){ redoWorkout(b.dataset.id); }
   else if(a==="hist-open"){ workoutDetail(b.dataset.id); }
   else if(a==="month-report"){ monthSheet(); }
+  else if(a==="ib-open"){ S.ib={text:"",res:null}; ibSheet(); }
+  else if(a==="ib-copy"){ try{ await navigator.clipboard.writeText(IB_PROMPT); toast("Copied. Paste it with your photo."); }catch(e){ toast("Couldn't copy. Try again."); } }
+  else if(a==="ib-read"){ const t=$("#ib-text")?.value||""; S.ib={text:t,res:ibParse(t)}; ibSheet(); setTimeout(()=>document.querySelector("#sheet .sheet-card")?.scrollTo({top:9999,behavior:"smooth"}),50); }
+  else if(a==="ib-save"){ ibSave(b); }
+  else if(a==="ib-list"){ ibListSheet(); }
+  else if(a==="ib-del"){ if(b.dataset.confirm!=="1"){ b.dataset.confirm="1"; b.textContent="Tap again to delete"; setTimeout(()=>{ b.dataset.confirm=""; b.textContent="Delete"; },3000); return; }
+    try{ await Store.del("checkins",b.dataset.id); S.checkins=S.checkins.filter(c=>c.id!==b.dataset.id); ibListSheet(); render(); toast("Test deleted"); }catch(e){ toast("Couldn't delete"); } }
   else if(a==="month-pick"){ monthSheet(b.dataset.m); }
   else if(a==="month-copy"){ monthCopy(); }
   else if(a==="month-share"){ monthShare(); }

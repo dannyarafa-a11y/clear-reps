@@ -898,3 +898,169 @@ function highlightsCard(){
   const hs=highlights().slice(0,6); if(!hs.length) return "";
   return `<section class="card"><h3>Highlights</h3><ul class="hl-list">${hs.map(h=>`<li><span class="hl-ic hl-${h.k}">${{pb:"★",up:"↑",habit:"✓"}[h.k]}</span><span><b>${esc(h.tn)}</b><br><span class="small muted">${esc(h.tl)} · ${esc(h.sub)}</span></span></li>`).join("")}</ul></section>`;
 }
+
+/* ---------- InBody body-composition tests (Progress) ----------
+   His gym has an InBody machine. He photographs the printed sheet, gives the photo to an AI with IB_PROMPT,
+   and pastes the short text block it returns. No API key and nothing leaves the phone from here.
+   Tests are saved as check-ins with kind:"inbody" (so they sync and export like the rest):
+   {date, kind:"inbody", weight, ib:{muscle, fat, fat_pct, bmi, score, visceral, bmr, whr, ecw, water,
+    right_arm, left_arm, trunk, right_leg, left_leg, fat_control, muscle_control}, partial?}
+   `partial` marks older tests read from the sheet's own history row (weight, muscle and fat % only). */
+const IB_EVERY_DAYS=28;
+const IB_KEYS=["weight","muscle","fat","fat_pct","bmi","score","visceral","bmr","whr","ecw","water","right_arm","left_arm","trunk","right_leg","left_leg","fat_control","muscle_control"];
+const IB_PROMPT=`Read this InBody result sheet and reply with ONLY the block below, filled in, inside a code block.
+Rules: numbers only, no units. Use a dot for decimals. Keep minus signs. Write ? for anything you cannot read clearly: do not guess.
+Dates as YYYY-MM-DD (the sheet prints them as DD.MM.YYYY or DD.MM.YY).
+
+CLEAR REPS INBODY
+date: test date
+weight: Weight, kg
+muscle: SMM, Skeletal Muscle Mass, kg
+fat: Body Fat Mass, kg
+fat_pct: PBF, Percent Body Fat
+bmi: BMI
+score: InBody Score
+visceral: Visceral Fat Level
+bmr: Basal Metabolic Rate, kcal
+whr: Waist-Hip Ratio
+ecw: ECW Ratio
+water: Total Body Water, L
+right_arm: Segmental Lean Analysis, Right Arm, kg
+left_arm: Left Arm, kg
+trunk: Trunk, kg
+right_leg: Right Leg, kg
+left_leg: Left Leg, kg
+fat_control: Weight Control, Fat Control, kg
+muscle_control: Weight Control, Muscle Control, kg
+history: one line per column of Body Composition History, oldest first, as: date, weight, SMM, PBF
+history: (repeat for each column)`;
+const ibIso = t => { t=String(t||"").trim();
+  let m=t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+  m=t.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/); if(m) return `${m[3].length===2?"20"+m[3]:m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  return null; };
+const ibNum = t => { const m=String(t??"").replace(",",".").match(/[-+−]?\d+(\.\d+)?/); if(!m) return null; const n=parseFloat(m[0].replace("−","-")); return isFinite(n)?n:null; };
+/* tolerant of code fences, bullets, bold, echoed hints and extra chatter */
+function ibParse(text){
+  const out={date:null,ib:{},history:[],warn:[]};
+  String(text||"").split(/\r?\n/).forEach(raw=>{
+    const line=raw.replace(/[`*>]/g,"").replace(/^\s*[-•]\s*/,"").trim(); const i=line.indexOf(":"); if(i<1) return;
+    const key=line.slice(0,i).trim().toLowerCase().replace(/[\s-]+/g,"_"), val=line.slice(i+1).trim();
+    if(key==="date"){ out.date=ibIso(val); return; }
+    if(key==="history"){ const p=val.split(/[,;|]/).map(x=>x.trim()); const d=ibIso(p[0]); if(d){ const h={date:d,weight:ibNum(p[1]),muscle:ibNum(p[2]),fat_pct:ibNum(p[3])}; if(h.weight||h.muscle||h.fat_pct) out.history.push(h); } return; }
+    if(IB_KEYS.includes(key)){ const n=/\?/.test(val)&&ibNum(val)==null?null:ibNum(val); if(n!=null) out.ib[key]=n; }
+  });
+  const b=out.ib, sane=(k,lo,hi)=>{ if(b[k]!=null&&(b[k]<lo||b[k]>hi)){ out.warn.push(`${k.replace("_"," ")} ${b[k]} looks wrong, so it was left out`); delete b[k]; } };
+  sane("weight",30,250); sane("muscle",10,80); sane("fat",1,150); sane("fat_pct",3,65); sane("bmi",10,60); sane("score",20,120); sane("visceral",1,30); sane("bmr",700,4000); sane("whr",.5,1.5); sane("ecw",.3,.45); sane("water",15,90);
+  ["right_arm","left_arm"].forEach(k=>sane(k,.5,10)); ["right_leg","left_leg"].forEach(k=>sane(k,2,25)); sane("trunk",8,50);
+  if(b.fat==null&&b.weight&&b.fat_pct) b.fat=+(b.weight*b.fat_pct/100).toFixed(1);
+  if(b.fat_pct==null&&b.weight&&b.fat) b.fat_pct=+(b.fat/b.weight*100).toFixed(1);
+  if(!out.date) out.warn.push("No test date found");
+  if(!b.weight) out.warn.push("No weight found");
+  if(b.muscle==null&&b.fat_pct==null) out.warn.push("No muscle or body fat found");
+  out.ok=!!(out.date&&b.weight&&(b.muscle!=null||b.fat_pct!=null));
+  out.history=out.history.filter(h=>h.date!==out.date);
+  return out;
+}
+const ibTests = () => (S.checkins||[]).filter(c=>c.kind==="inbody"&&c.date).sort((a,b)=>a.date.localeCompare(b.date));
+const ibDate = iso => new Date(iso+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const ibAddDays = (iso,n) => { const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+const ibFatKg = t => t.ib?.fat ?? (t.weight&&t.ib?.fat_pct!=null?+(t.weight*t.ib.fat_pct/100).toFixed(1):null);
+const ibSigned = (v,d=1) => (v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(d);
+/* when to test again: every four weeks. Sooner than that, day-to-day water swings are bigger than any real change. */
+function ibNext(){
+  const t=ibTests(); if(!t.length) return null;
+  const due=ibAddDays(t.at(-1).date,IB_EVERY_DAYS), left=daysBetween(todayISO(),due);
+  return {due,left,overdue:left<=0};
+}
+function ibVerdict(L,P){
+  if(!P) return "This is your starting point. The next test shows which way things are moving.";
+  const dM=L.ib.muscle!=null&&P.ib.muscle!=null?L.ib.muscle-P.ib.muscle:null, fL=ibFatKg(L), fP=ibFatKg(P), dF=fL!=null&&fP!=null?fL-fP:null, T=.4;
+  if(dM==null&&dF==null) return "Not enough in common with the last test to compare.";
+  const up=dM!=null&&dM>=T, down=dM!=null&&dM<=-T, fUp=dF!=null&&dF>=T, fDown=dF!=null&&dF<=-T;
+  if(up&&fDown) return "Muscle up and fat down compared with the test before. That is the best result there is.";
+  if(up&&fUp) return "You gained muscle, and some fat came with it. That is normal when you are eating enough to grow; if the fat keeps climbing, trim portions a little.";
+  if(up) return "Muscle is up and fat has held steady. The training is working.";
+  if(down&&fDown) return "Fat is down, but some muscle went with it. Keep lifting heavy and make sure you are eating enough protein.";
+  if(down&&fUp) return "Muscle is down and fat is up compared with the test before. Usually that means time away from training: getting back to regular sessions turns it around.";
+  if(down) return "Muscle reads a little lower. One reading can be water or timing, so see whether the next test agrees before changing anything.";
+  if(fDown) return "Fat is down and you kept your muscle. Exactly what you want while leaning out.";
+  if(fUp) return "Fat is up a little with muscle steady. Worth a look at food and steps.";
+  return "Holding steady: changes under about half a kilo are within the machine's normal wobble.";
+}
+function inbodyCard(){
+  const t=ibTests(), can=S.dbState==="on"&&S.canWrite;
+  if(!t.length) return `<section class="card ibcard"><h3>Body composition</h3>
+    <p class="small muted">Your gym's InBody machine measures muscle and fat separately, which the scale can't. Photograph the printed sheet, let an AI read it, and paste the result here to track it.</p>
+    <button class="btn primary block" data-act="ib-open" ${can?"":"disabled"}>Add an InBody test</button></section>`;
+  const L=t.at(-1), P=t.length>1?t.at(-2):null, b=L.ib||{}, nx=ibNext(), age=daysBetween(L.date,todayISO());
+  const delta=(now,was,unit,goodUp)=>{ if(now==null||was==null) return ""; const d=now-was; if(Math.abs(d)<.05) return `<small>no change</small>`; return `<small class="${(d>0)===goodUp?"good":"meh"}">${ibSigned(d)}${unit}</small>`; };
+  const tiles=`<div class="tiles three">
+    <div class="tile mint"><b class="tl">Muscle</b><b class="tn num">${b.muscle!=null?fmtKg(b.muscle):"–"}<small> kg</small></b>${P?delta(b.muscle,P.ib?.muscle," kg",true):""}</div>
+    <div class="tile pink"><b class="tl">Body fat</b><b class="tn num">${b.fat_pct!=null?b.fat_pct.toFixed(1):"–"}<small> %</small></b>${P?delta(b.fat_pct,P.ib?.fat_pct," pts",false):""}</div>
+    <div class="tile sun"><b class="tl">Weight</b><b class="tn num">${fmtKg(L.weight)}<small> kg</small></b>${P?delta(L.weight,P.weight," kg",null):""}</div></div>`;
+  const trend=t.length>=2?`<div class="ibtrend">
+      <div><span class="small"><b>Muscle</b> <span class="muted">${fmtKg(t.find(x=>x.ib?.muscle!=null)?.ib.muscle??0)} → ${b.muscle!=null?fmtKg(b.muscle):"–"} kg</span></span>${sparkline(t.map(x=>x.ib?.muscle??null),{w:300,h:54,color:"var(--good)"})}</div>
+      <div><span class="small"><b>Body fat</b> <span class="muted">${(t.find(x=>x.ib?.fat_pct!=null)?.ib.fat_pct??0).toFixed(1)} → ${b.fat_pct!=null?b.fat_pct.toFixed(1):"–"} %</span></span>${sparkline(t.map(x=>x.ib?.fat_pct??null),{w:300,h:54,color:"var(--hot)"})}</div>
+      <p class="tiny muted">${t.length} tests, ${ibDate(t[0].date)} to ${ibDate(L.date)}.</p></div>`:"";
+  const side=(name,r,l)=>{ if(r==null||l==null) return ""; const hi=Math.max(r,l), gap=hi?Math.abs(r-l)/hi*100:0, lead=r>l?"right":"left";
+    return `<div class="spread small"><span><b>${name}</b> <span class="muted">right ${r} · left ${l} kg</span></span><span class="pill tiny ${gap>=5?"warn":""}">${gap<5?"even":`${lead} ${Math.round(gap)}% ahead`}</span></div>`; };
+  const sides=side("Arms",b.right_arm,b.left_arm)+side("Legs",b.right_leg,b.left_leg);
+  const uneven=[["arm",b.right_arm,b.left_arm],["leg",b.right_leg,b.left_leg]].filter(([n,r,l])=>r!=null&&l!=null&&Math.abs(r-l)/Math.max(r,l)>=.05);
+  const facts=[b.visceral!=null&&`<span class="mchip">Visceral fat level <b>${b.visceral}</b></span>`,b.score!=null&&`<span class="mchip">InBody score <b>${b.score}</b></span>`,b.bmr!=null&&`<span class="mchip">Burns at rest <b>${Math.round(b.bmr)}</b> kcal</span>`,b.ecw!=null&&`<span class="mchip">Water balance <b>${b.ecw}</b></span>`].filter(Boolean).join("");
+  const goal=b.fat_control!=null&&Math.abs(b.fat_control)>=.5?`<p class="small muted">The machine's own suggestion: ${b.fat_control<0?"lose":"gain"} ${fmtKg(Math.abs(b.fat_control))} kg of fat${b.muscle_control!=null?(Math.abs(b.muscle_control)<.5?" and keep your muscle":b.muscle_control>0?` and add ${fmtKg(b.muscle_control)} kg of muscle`:""):""}. It is a rough target from height and weight tables, not a prescription.</p>`:"";
+  const next=`<div class="mtip ibnext"><b>${nx.overdue?"Time for a new test":"Next test: around "+ibDate(nx.due)}</b>
+    <p>${nx.overdue?`Your last one was ${age>=60?Math.round(age/30)+" months":age+" days"} ago${age>=60?", so it no longer says much about today":""}.`:`In ${nx.left} ${nx.left===1?"day":"days"}. Testing more often than every four weeks mostly measures water, not progress.`} For a fair comparison: same time of day, before training, not straight after a big meal, and drinking as you normally do.</p></div>`;
+  return `<section class="card ibcard"><div class="spread"><h3>Body composition</h3><span class="pill quiet tiny">${ibDate(L.date)}</span></div>
+    ${tiles}
+    <p class="ibsay">${esc(ibVerdict(L,P))}${P?` <span class="muted">Compared with ${ibDate(P.date)}.</span>`:""}</p>
+    ${trend}
+    ${sides?`<div class="ibsides">${sides}${uneven.length?`<p class="tiny muted">A gap of 5% or more is worth evening out: on one-${uneven[0][0]} moves, start with the weaker side and match its reps on the stronger one.</p>`:""}</div>`:""}
+    ${facts?`<div class="mchips" style="justify-content:flex-start">${facts}</div>`:""}
+    ${goal}
+    ${next}
+    <div class="row"><button class="btn primary" data-act="ib-open" ${can?"":"disabled"}>Add a test</button><button class="btn" data-act="ib-list">All tests (${t.length})</button></div>
+    <details class="acc"><summary>What these numbers mean</summary>
+      <p class="small"><b>Muscle</b> is skeletal muscle mass: the muscle you can train. It is the number lifting should push up, slowly. A beginner coming back might add a kilo or two over several months.</p>
+      <p class="small"><b>Body fat %</b> is how much of your weight is fat. Watch it together with muscle: weight alone can't tell you which of the two changed.</p>
+      <p class="small"><b>Visceral fat level</b> is fat around the organs. The sheet counts 1 to 9 as the healthy range.</p>
+      <p class="small"><b>Water balance</b> is the ECW ratio. Around 0.36 to 0.39 is normal; a high reading can mean you are run down, swollen or dehydrated, and makes the other numbers less reliable that day.</p>
+      <p class="small"><b>How far to trust it:</b> the machine passes a tiny current through you and estimates from how it travels, so water, food and exercise shift the result. One test is a snapshot. The direction over several tests, taken under the same conditions, is what counts.</p></details></section>`;
+}
+function ibSheet(){
+  const st=S.ib||(S.ib={text:"",res:null}), r=st.res, b=r?.ib||{};
+  const rows=r?[["Date",r.date?ibDate(r.date):"missing"],["Weight",b.weight!=null?b.weight+" kg":"missing"],["Muscle",b.muscle!=null?b.muscle+" kg":"not read"],["Body fat",b.fat_pct!=null?b.fat_pct+" %"+(b.fat!=null?` · ${b.fat} kg`:""):"not read"],
+    b.right_arm!=null&&["Arms","right "+b.right_arm+" · left "+(b.left_arm??"?")+" kg"],b.right_leg!=null&&["Legs","right "+b.right_leg+" · left "+(b.left_leg??"?")+" kg"],b.visceral!=null&&["Visceral fat level",b.visceral],b.score!=null&&["InBody score",b.score],
+    r.history.length&&["Earlier tests on the sheet",r.history.length+" (added too, unless already saved)"]].filter(Boolean):[];
+  openSheet(`<div class="stack-l"><div><div class="eyebrow">Body composition</div><h2>Add an InBody test</h2><p class="small muted">The app can't read photos itself, so an AI does that part and you paste what it says.</p></div>
+    <ol class="cues">
+      <li><span>Take a clear photo of the printed sheet.</span></li>
+      <li><span>Copy the instructions, then send them with the photo to Claude or ChatGPT.<button class="btn block" style="margin-top:10px" data-act="ib-copy">Copy the instructions</button></span></li>
+      <li><span>Paste its reply here.</span></li></ol>
+    <label class="f" for="ib-text">Reply from the AI<textarea id="ib-text" rows="7" placeholder="CLEAR REPS INBODY&#10;date: 2026-01-10&#10;weight: 75.8&#10;muscle: 31.9&#10;…">${esc(st.text||"")}</textarea></label>
+    <button class="btn ${r?.ok?"":"primary"} block" data-act="ib-read">Read it</button>
+    ${r?`<section class="card"><h3>${r.ok?"Check these against your sheet":"Couldn't read enough"}</h3>
+      ${rows.map(([k,v])=>`<div class="spread small"><span class="muted">${k}</span><b class="num">${esc(String(v))}</b></div>`).join("")}
+      ${r.warn.length?`<p class="small" style="color:var(--hot)">${esc(r.warn.join(". "))}.</p>`:""}
+      ${r.ok?`<p class="tiny muted">AIs sometimes misread small print. If a number is wrong, fix it in the text above and tap Read it again.</p><button class="btn primary block" data-act="ib-save">Save test</button>`:`<p class="small muted">Make sure the reply has the date, weight and at least muscle or body fat, each on its own line like "weight: 75.8".</p>`}</section>`:""}
+    <button class="btn ghost block" data-act="close-sheet">Close</button></div>`);
+}
+function ibListSheet(){
+  const t=ibTests().slice().reverse();
+  openSheet(`<div class="stack-l"><div><div class="eyebrow">Body composition</div><h2>Your InBody tests</h2></div>
+    <div class="swaplist">${t.map(x=>`<div class="wdex"><div class="spread"><span><b>${ibDate(x.date)}</b>${x.partial?` <span class="muted small">from a later sheet's history</span>`:""}</span><button class="pill quiet tiny" data-act="ib-del" data-id="${esc(x.id)}">Delete</button></div>
+      <div class="small muted num">${[x.weight&&fmtKg(x.weight)+" kg",x.ib?.muscle!=null&&"muscle "+fmtKg(x.ib.muscle)+" kg",x.ib?.fat_pct!=null&&"fat "+x.ib.fat_pct.toFixed(1)+" %"].filter(Boolean).join(" · ")}</div></div>`).join("")||`<p class="small muted">No tests yet.</p>`}</div>
+    <button class="btn ghost block" data-act="close-sheet">Close</button></div>`);
+}
+async function ibSave(btn){
+  const r=S.ib?.res; if(!r?.ok||!canSave()) return;
+  btn.disabled=true; btn.textContent="Saving…";
+  try{
+    const have=ibTests(), same=have.find(x=>x.date===r.date);
+    await Store.put("checkins",same?.id||uid(),{date:r.date,kind:"inbody",weight:r.ib.weight,ib:r.ib});
+    /* older columns from the sheet's history row: only where nothing is saved for that date */
+    for(const h of r.history){ if(have.some(x=>x.date===h.date)) continue;
+      const ib={}; if(h.muscle!=null) ib.muscle=h.muscle; if(h.fat_pct!=null) ib.fat_pct=h.fat_pct;
+      await Store.put("checkins",uid(),{date:h.date,kind:"inbody",weight:h.weight,ib,partial:true}); }
+    S.ib=null; closeSheet(); toast("InBody test saved");
+  }catch(e){ toast(e?.message?"Couldn't save: "+e.message:"Couldn't save the test"); btn.disabled=false; btn.textContent="Save test"; }
+}
