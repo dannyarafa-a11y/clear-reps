@@ -611,13 +611,14 @@ function planCard(){
   return `<section class="card plancard"><div class="eyebrow">Your plan</div><h3>${esc(where)}</h3>
     <div class="pbar"><i style="width:${Math.round(bar*100)}%"></i></div>
     <p class="small muted" style="margin:6px 0 0">${esc(next)}</p>
-    ${goals?`<h4>What you're building</h4><p class="tiny muted" style="margin:0 0 4px">Your most-done lifts. Right: a goal for the end of this block if you keep at it.</p><ul class="goals">${goals}</ul>`:""}
-    <h4>Recovery right now</h4>
+    ${goals?`<h4>Goals for this block</h4><ul class="goals">${goals}</ul>`:""}
+    <details class="acc"><summary>Recovery: ${tired.length?`${tired.length} ${tired.length===1?"muscle":"muscles"} still tired`:"everything is fresh"}</summary>
     ${tired.length?`<ul class="recov">${tired.slice(0,5).map(([m,r])=>`<li><i style="width:${Math.round(r.f*100)}%"></i><span>${esc(recWhy(m,r))}</span></li>`).join("")}</ul>`:`<p class="small muted" style="margin:0">Everything is fresh.</p>`}
     ${pace.length?(()=>{ const sl=pace.filter(([,v])=>v.k==="slow").map(([m])=>m), fa=pace.filter(([,v])=>v.k==="fast").map(([m])=>m);
       return `<p class="tiny muted" style="margin:6px 0 0">Learned from your check-ins: ${sl.length?`${esc(mNames(sl))} ${sl.length===1?"tends":"tend"} to stay sore, so ${sl.length===1?"it gets":"they get"} more time between sessions. `:""}${fa.length?`${esc(fa.length>3?fa.slice(0,3).map((m,i)=>i?MUSCLES[m].n.toLowerCase():MUSCLES[m].n).join(", ")+` and ${fa.length-3} more`:mNames(fa))} bounce back quickly, so a bit less.`:""}</p>`; })():""}
-    <h4>Next workout: what changes and why</h4>
-    ${changes.length?`<ul class="chg">${changes.join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing changed. It runs as planned.</p>`}
+    </details>
+    <details class="acc"><summary>Next workout: ${changes.length?`${changes.length} ${changes.length===1?"change":"changes"}`:"runs as planned"}</summary>
+    ${changes.length?`<ul class="chg">${changes.join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing changed.</p>`}</details>
   </section>`;
 }
 
@@ -638,7 +639,7 @@ function liftPace(id){
   if(L.top>P.top&&L.minR<e.r[0]) return {k:"fast",tag:"Slow down",t:`Went up to ${kg(L.top)} and reps dropped to ${L.minR}, under the ${e.r[0]}–${e.r[1]} range. Stay at ${kg(L.top)} until every set is back in the range.`};
   if(L.top===P.top&&(L.minR>e.r[1]+1||(L.easy>=.6&&P.easy>=.6))) return {k:"slow",tag:"Go heavier",t:`${L.minR>e.r[1]+1?`${L.minR}+ reps is past the top of the ${e.r[0]}–${e.r[1]} range`:"Most sets felt Easy two times running"} at ${kg(L.top)}. Next time try ${kg(+(L.top+wStep(id)).toFixed(2))}.`};
   if(stalled(id)) return {k:"stuck",tag:"Stuck",t:`Same weight and reps for three sessions. The app drops it about 10% next time so you can build past it.`};
-  if(perWk>=.005) return {k:"good",tag:"Good pace",t:`About ${pct(gain)} stronger over ${Math.round(wk)>1?Math.round(wk)+" weeks":"a week"} (${pct(perWk)} a week)${perWk>.04?". Fast, which is normal when you're coming back":""}.`};
+  if(perWk>=.005) return {k:"good",tag:"Good pace",t:`${pct(gain)} in ${Math.round(wk)>1?Math.round(wk)+" weeks":"a week"}${perWk>.04?". Fast, which is normal when you're coming back":""}.`};
   return {k:"steady",tag:"Building",t:`Holding at ${kg(L.top)}. Adding a rep at the same weight is progress too; when every set hits ${e.r[1]}, the weight goes up.`};
 }
 function paceCard(){
@@ -646,8 +647,8 @@ function paceCard(){
   const rows=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(id=>[id,liftPace(id)]).filter(([,p])=>p).slice(0,6);
   if(!rows.length) return "";
   return `<section class="card pacecard"><div class="eyebrow">Progress check</div><h3>Am I going up at the right speed?</h3>
-    <p class="small muted" style="margin:0">The rule: stay at a weight until every set hits the top of the range, then go up one step and the reps drop back. Trainers call it double progression. Too fast shows up as reps falling under the range; too slow as sets that feel Easy.</p>
-    <ul class="pace">${rows.map(([id,p])=>`<li><div class="spread"><b>${esc(EX[id].n)}</b><span class="ptag p-${p.k}">${p.tag}</span></div><span class="small muted">${esc(p.t)}</span></li>`).join("")}</ul></section>`;
+    <ul class="pace">${rows.map(([id,p])=>`<li><div class="spread"><b>${esc(EX[id].n)}</b><span class="ptag p-${p.k}">${p.tag}</span></div><span class="small muted">${esc(p.t)}</span></li>`).join("")}</ul>
+    <details class="acc"><summary>How the rule works</summary><p class="small">Stay at a weight until every set hits the top of the range, then go up one step and the reps drop back. Trainers call it double progression. Too fast shows up as reps falling under the range; too slow as sets that feel Easy.</p></details></section>`;
 }
 
 /* what the app has learned, in plain words, for the Progress tab */
@@ -895,8 +896,8 @@ function highlightTile(){
   return `<button class="tile pink hl" data-act="hl-next" aria-label="Next highlight"><b class="tl">${esc(h.tl)}</b><b class="tn hl-n">${esc(h.tn)}</b><span>${esc(h.sub)}</span>${hs.length>1?`<span class="hl-dots" aria-hidden="true">${hs.slice(0,5).map((_,j)=>`<i class="${j===i%5?"on":""}"></i>`).join("")}</span>`:""}</button>`;
 }
 function highlightsCard(){
-  const hs=highlights().slice(0,6); if(!hs.length) return "";
-  return `<section class="card"><h3>Highlights</h3><ul class="hl-list">${hs.map(h=>`<li><span class="hl-ic hl-${h.k}">${{pb:"★",up:"↑",habit:"✓"}[h.k]}</span><span><b>${esc(h.tn)}</b><br><span class="small muted">${esc(h.tl)} · ${esc(h.sub)}</span></span></li>`).join("")}</ul></section>`;
+  const all=highlights(), hs=all.slice(0,S.hlAll?6:3); if(!hs.length) return "";
+  return `<section class="card"><h3>Highlights</h3><ul class="hl-list">${hs.map(h=>`<li><span class="hl-ic hl-${h.k}">${{pb:"★",up:"↑",habit:"✓"}[h.k]}</span><span><b>${esc(h.tn)}</b><br><span class="small muted">${esc(h.tl)} · ${esc(h.sub)}</span></span></li>`).join("")}</ul>${all.length>3&&!S.hlAll?`<button class="link" data-act="hl-all" style="padding-left:0">Show more</button>`:""}</section>`;
 }
 
 /* ---------- InBody body-composition tests (Progress) ----------
@@ -907,7 +908,7 @@ function highlightsCard(){
     right_arm, left_arm, trunk, right_leg, left_leg, fat_control, muscle_control}, partial?}
    `partial` marks older tests read from the sheet's own history row (weight, muscle and fat % only). */
 const IB_EVERY_DAYS=28;
-const IB_KEYS=["weight","muscle","fat","fat_pct","bmi","score","visceral","bmr","whr","ecw","water","right_arm","left_arm","trunk","right_leg","left_leg","fat_control","muscle_control"];
+const IB_KEYS=["weight","muscle","fat","fat_pct","bmi","score","visceral","bmr","whr","ecw","water","right_arm","left_arm","trunk","right_leg","left_leg","fat_control","muscle_control","target_weight","ffm","protein","minerals","phase","pct_right_arm","pct_left_arm","pct_trunk","pct_right_leg","pct_left_leg","fat_right_arm","fat_left_arm","fat_trunk","fat_right_leg","fat_left_leg"];
 const IB_PROMPT=`Read this InBody result sheet and reply with ONLY the block below, filled in, inside a code block.
 Rules: numbers only, no units. Use a dot for decimals. Keep minus signs. Write ? for anything you cannot read clearly: do not guess.
 Dates as YYYY-MM-DD (the sheet prints them as DD.MM.YYYY or DD.MM.YY).
@@ -932,8 +933,23 @@ right_leg: Right Leg, kg
 left_leg: Left Leg, kg
 fat_control: Weight Control, Fat Control, kg
 muscle_control: Weight Control, Muscle Control, kg
-history: one line per column of Body Composition History, oldest first, as: date, weight, SMM, PBF
-history: (repeat for each column)`;
+target_weight: Weight Control, Target Weight, kg
+ffm: Fat Free Mass, kg
+protein: Protein, kg
+minerals: Minerals, kg
+phase: Whole Body Phase Angle, degrees
+pct_right_arm: Segmental Lean Analysis, Right Arm, the % figure
+pct_left_arm: Left Arm, %
+pct_trunk: Trunk, %
+pct_right_leg: Right Leg, %
+pct_left_leg: Left Leg, %
+fat_right_arm: Segmental Fat Analysis, Right Arm, kg
+fat_left_arm: Left Arm, kg
+fat_trunk: Trunk, kg
+fat_right_leg: Right Leg, kg
+fat_left_leg: Left Leg, kg
+history: one line per column of Body Composition History at the bottom, oldest first, as: date, weight, SMM, PBF, ECW ratio
+history: (repeat for every column, including the newest)`;
 const ibIso = t => { t=String(t||"").trim();
   let m=t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
   m=t.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/); if(m) return `${m[3].length===2?"20"+m[3]:m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
@@ -946,12 +962,14 @@ function ibParse(text){
     const line=raw.replace(/[`*>]/g,"").replace(/^\s*[-•]\s*/,"").trim(); const i=line.indexOf(":"); if(i<1) return;
     const key=line.slice(0,i).trim().toLowerCase().replace(/[\s-]+/g,"_"), val=line.slice(i+1).trim();
     if(key==="date"){ out.date=ibIso(val); return; }
-    if(key==="history"){ const p=val.split(/[,;|]/).map(x=>x.trim()); const d=ibIso(p[0]); if(d){ const h={date:d,weight:ibNum(p[1]),muscle:ibNum(p[2]),fat_pct:ibNum(p[3])}; if(h.weight||h.muscle||h.fat_pct) out.history.push(h); } return; }
+    if(key==="history"){ const p=val.split(/[,;|]/).map(x=>x.trim()); const d=ibIso(p[0]); if(d){ const ok=(v,lo,hi)=>v!=null&&v>=lo&&v<=hi?v:null, h={date:d,weight:ok(ibNum(p[1]),30,250),muscle:ok(ibNum(p[2]),10,80),fat_pct:ok(ibNum(p[3]),3,65),ecw:ok(ibNum(p[4]),.3,.45)}; if(h.weight||h.muscle||h.fat_pct) out.history.push(h); } return; }
     if(IB_KEYS.includes(key)){ const n=/\?/.test(val)&&ibNum(val)==null?null:ibNum(val); if(n!=null) out.ib[key]=n; }
   });
-  const b=out.ib, sane=(k,lo,hi)=>{ if(b[k]!=null&&(b[k]<lo||b[k]>hi)){ out.warn.push(`${k.replace("_"," ")} ${b[k]} looks wrong, so it was left out`); delete b[k]; } };
+  const b=out.ib, sane=(k,lo,hi)=>{ if(b[k]!=null&&(b[k]<lo||b[k]>hi)){ out.warn.push(`${k.replace(/_/g," ")} ${b[k]} looks wrong, so it was left out`); delete b[k]; } };
   sane("weight",30,250); sane("muscle",10,80); sane("fat",1,150); sane("fat_pct",3,65); sane("bmi",10,60); sane("score",20,120); sane("visceral",1,30); sane("bmr",700,4000); sane("whr",.5,1.5); sane("ecw",.3,.45); sane("water",15,90);
   ["right_arm","left_arm"].forEach(k=>sane(k,.5,10)); ["right_leg","left_leg"].forEach(k=>sane(k,2,25)); sane("trunk",8,50);
+  sane("target_weight",30,250); sane("ffm",20,150); sane("protein",3,30); sane("minerals",1,10); sane("phase",2,12);
+  ["pct_right_arm","pct_left_arm","pct_trunk","pct_right_leg","pct_left_leg"].forEach(k=>sane(k,40,200)); ["fat_right_arm","fat_left_arm","fat_right_leg","fat_left_leg"].forEach(k=>sane(k,.1,30)); sane("fat_trunk",.5,80);
   if(b.fat==null&&b.weight&&b.fat_pct) b.fat=+(b.weight*b.fat_pct/100).toFixed(1);
   if(b.fat_pct==null&&b.weight&&b.fat) b.fat_pct=+(b.fat/b.weight*100).toFixed(1);
   if(!out.date) out.warn.push("No test date found");
@@ -987,44 +1005,166 @@ function ibVerdict(L,P){
   if(fUp) return "Fat is up a little with muscle steady. Worth a look at food and steps.";
   return "Holding steady: changes under about half a kilo are within the machine's normal wobble.";
 }
+/* ---- InBody as a small health dashboard: icons, a score ring, a chart, range bars ---- */
+const IB_IC={
+  muscle:'<path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/>',
+  fat:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  weight:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0M12 10l1.5-2"/>',
+  visceral:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
+  ecw:'<path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0"/>',
+  whr:'<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>',
+  bmi:'<path d="M4 18V6M4 18h16M8 14l3-3 3 2 5-6"/>',
+  bmr:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+  water:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9 14a3 3 0 0 0 3 3"/>',
+  ffm:'<circle cx="12" cy="5" r="2"/><path d="M12 7v7M8 10h8M12 14l-3 6M12 14l3 6"/>',
+  protein:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  minerals:'<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18"/>',
+  phase:'<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>' };
+const ibIcon = (k,x=IB_IC[k]||IB_IC[{fat_pct:"fat"}[k]]) => `<svg class="ibic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x}</svg>`;
+const ibRing = (score,size=92) => { const r=40, c=2*Math.PI*r, f=Math.max(0,Math.min(1,score/100));
+  return `<svg class="ibring" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="InBody score ${score} out of 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="11"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--ink)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="52" text-anchor="middle" class="ibring-n">${Math.round(score)}</text><text x="50" y="67" text-anchor="middle" class="ibring-l">score</text></svg>`; };
+/* the sheet's own "normal" bands (InBody's standard ranges; body fat and waist-hip differ for men and women) */
+const ibRanges = () => { const f=figKind()==="female"; return {fat_pct:[f?18:10,f?28:20,3,45],visceral:[1,9,1,20],ecw:[.36,.39,.34,.42],whr:[f?.75:.8,f?.85:.9,.65,1.05],bmi:[18.5,25,14,36]}; };
+const ibState = (k,v) => { const r=ibRanges()[k]; return !r||v==null?null:v<r[0]?"low":v>r[1]?"high":"ok"; };
+function ibGauge(k,label,val,txt){
+  if(val==null) return ""; const [lo,hi,min,max]=ibRanges()[k], pc=v=>Math.max(0,Math.min(100,(v-min)/(max-min)*100)), st=ibState(k,val);
+  return `<div class="ibg"><span class="ibg-ic ${st}">${ibIcon(k)}</span><div class="ibg-m"><div class="spread"><span>${label}</span><span><b class="num">${txt}</b> <small class="ibst ${st}">${st==="ok"?"in range":st}</small></span></div>
+    <div class="ibg-bar" aria-hidden="true"><i class="zone" style="left:${pc(lo).toFixed(1)}%;width:${(pc(hi)-pc(lo)).toFixed(1)}%"></i><i class="dot ${st}" style="left:${pc(val).toFixed(1)}%"></i></div></div></div>`;
+}
+/* one chart, one measure at a time, spaced by real dates so a long gap looks like a long gap */
+const IB_METRICS={muscle:["Muscle"," kg","var(--good)",true],fat_pct:["Body fat"," %","var(--hot)",false],weight:["Weight"," kg","var(--ink)",null]};
+const ibVal = (t,k) => k==="weight"?(t.weight??null):(t.ib?.[k]??null);
+function ibChart(t,k){
+  const pts=t.map(x=>({d:new Date(x.date+"T12:00:00").getTime(),v:ibVal(x,k),date:x.date})).filter(p=>p.v!=null);
+  if(pts.length<2) return `<p class="small muted">One more test and a line appears here.</p>`;
+  const [name,unit,color]=IB_METRICS[k], W=320,H=132,L=14,R=14,T=24,B=22;
+  const x0=pts[0].d, x1=pts.at(-1).d, lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v)), span=(hi-lo)||1;
+  const X=p=>L+(x1>x0?(p.d-x0)/(x1-x0):.5)*(W-L-R), Y=p=>T+(1-(p.v-lo)/span)*(H-T-B);
+  const f=v=>k==="fat_pct"?v.toFixed(1):fmtKg(v), mo=iso=>new Date(iso+"T12:00:00").toLocaleDateString(undefined,{month:"short",year:"numeric"});
+  const a=pts[0], z=pts.at(-1), line=pts.map(p=>X(p).toFixed(1)+","+Y(p).toFixed(1)).join(" ");
+  return `<svg class="ibchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} across ${pts.length} tests, from ${f(a.v)} to ${f(z.v)}${unit}">
+    <polygon points="${X(a).toFixed(1)},${H-B+6} ${line} ${X(z).toFixed(1)},${H-B+6}" fill="${color}" opacity=".1"/>
+    <line x1="${L}" x2="${W-R}" y1="${H-B+6}" y2="${H-B+6}" stroke="var(--line2)" stroke-width="1"/>
+    <polyline fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${line}"/>
+    ${pts.map((p,i)=>`<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="${i===pts.length-1?6:3.5}" fill="${i===pts.length-1?color:"var(--surface)"}" stroke="${color}" stroke-width="2.5"/>`).join("")}
+    <text x="${L-6}" y="${Math.max(12,Y(a)-10).toFixed(1)}" class="ibc-v">${f(a.v)}</text>
+    <text x="${W-R+6}" y="${(pts.at(-2).v>z.v?Math.min(H-B,Y(z)+22):Math.max(12,Y(z)-12)).toFixed(1)}" text-anchor="end" class="ibc-v now">${f(z.v)}</text>
+    <text x="${L-6}" y="${H-2}" class="ibc-d">${mo(a.date)}</text><text x="${W-R+6}" y="${H-2}" text-anchor="end" class="ibc-d">${mo(z.date)}</text></svg>`;
+}
+const ibDelta = (now,was,u,up) => { if(now==null||was==null) return ""; const d=now-was; if(Math.abs(d)<.05) return `<small>no change</small>`; return `<small class="${up==null?"":(d>0)===up?"good":"meh"}">${d>0?"▲":"▼"} ${Math.abs(d).toFixed(1)}${u}</small>`; };
+const ibTiles = (L,P) => { const b=L.ib||{};
+  return `<div class="tiles three ibt">
+    <div class="tile mint"><span class="ibt-h">${ibIcon("muscle")}<b class="tl">Muscle</b></span><b class="tn num">${b.muscle!=null?fmtKg(b.muscle):"–"}<small> kg</small></b>${P?ibDelta(b.muscle,P.ib?.muscle," kg",true):""}</div>
+    <div class="tile pink"><span class="ibt-h">${ibIcon("fat")}<b class="tl">Body fat</b></span><b class="tn num">${b.fat_pct!=null?b.fat_pct.toFixed(1):"–"}<small> %</small></b>${P?ibDelta(b.fat_pct,P.ib?.fat_pct," pts",false):""}</div>
+    <div class="tile sun"><span class="ibt-h">${ibIcon("weight")}<b class="tl">Weight</b></span><b class="tn num">${fmtKg(L.weight)}<small> kg</small></b>${P?ibDelta(L.weight,P.weight," kg",null):""}</div></div>`; };
+/* the card on the Health page: score, three numbers, one sentence, one chart, when to test next */
 function inbodyCard(){
   const t=ibTests(), can=S.dbState==="on"&&S.canWrite;
-  if(!t.length) return `<section class="card ibcard"><h3>Body composition</h3>
-    <p class="small muted">Your gym's InBody machine measures muscle and fat separately, which the scale can't. Photograph the printed sheet, let an AI read it, and paste the result here to track it.</p>
+  if(!t.length) return `<section class="card ibcard"><div class="ibhero"><span class="ibg-ic big">${ibIcon("muscle")}</span><div><h3>Body composition</h3>
+    <p class="small muted">Got an InBody machine at your gym? Add a test to see muscle and fat separately.</p></div></div>
     <button class="btn primary block" data-act="ib-open" ${can?"":"disabled"}>Add an InBody test</button></section>`;
   const L=t.at(-1), P=t.length>1?t.at(-2):null, b=L.ib||{}, nx=ibNext(), age=daysBetween(L.date,todayISO());
-  const delta=(now,was,unit,goodUp)=>{ if(now==null||was==null) return ""; const d=now-was; if(Math.abs(d)<.05) return `<small>no change</small>`; return `<small class="${(d>0)===goodUp?"good":"meh"}">${ibSigned(d)}${unit}</small>`; };
-  const tiles=`<div class="tiles three">
-    <div class="tile mint"><b class="tl">Muscle</b><b class="tn num">${b.muscle!=null?fmtKg(b.muscle):"–"}<small> kg</small></b>${P?delta(b.muscle,P.ib?.muscle," kg",true):""}</div>
-    <div class="tile pink"><b class="tl">Body fat</b><b class="tn num">${b.fat_pct!=null?b.fat_pct.toFixed(1):"–"}<small> %</small></b>${P?delta(b.fat_pct,P.ib?.fat_pct," pts",false):""}</div>
-    <div class="tile sun"><b class="tl">Weight</b><b class="tn num">${fmtKg(L.weight)}<small> kg</small></b>${P?delta(L.weight,P.weight," kg",null):""}</div></div>`;
-  const trend=t.length>=2?`<div class="ibtrend">
-      <div><span class="small"><b>Muscle</b> <span class="muted">${fmtKg(t.find(x=>x.ib?.muscle!=null)?.ib.muscle??0)} → ${b.muscle!=null?fmtKg(b.muscle):"–"} kg</span></span>${sparkline(t.map(x=>x.ib?.muscle??null),{w:300,h:54,color:"var(--good)"})}</div>
-      <div><span class="small"><b>Body fat</b> <span class="muted">${(t.find(x=>x.ib?.fat_pct!=null)?.ib.fat_pct??0).toFixed(1)} → ${b.fat_pct!=null?b.fat_pct.toFixed(1):"–"} %</span></span>${sparkline(t.map(x=>x.ib?.fat_pct??null),{w:300,h:54,color:"var(--hot)"})}</div>
-      <p class="tiny muted">${t.length} tests, ${ibDate(t[0].date)} to ${ibDate(L.date)}.</p></div>`:"";
-  const side=(name,r,l)=>{ if(r==null||l==null) return ""; const hi=Math.max(r,l), gap=hi?Math.abs(r-l)/hi*100:0, lead=r>l?"right":"left";
-    return `<div class="spread small"><span><b>${name}</b> <span class="muted">right ${r} · left ${l} kg</span></span><span class="pill tiny ${gap>=5?"warn":""}">${gap<5?"even":`${lead} ${Math.round(gap)}% ahead`}</span></div>`; };
-  const sides=side("Arms",b.right_arm,b.left_arm)+side("Legs",b.right_leg,b.left_leg);
-  const uneven=[["arm",b.right_arm,b.left_arm],["leg",b.right_leg,b.left_leg]].filter(([n,r,l])=>r!=null&&l!=null&&Math.abs(r-l)/Math.max(r,l)>=.05);
-  const facts=[b.visceral!=null&&`<span class="mchip">Visceral fat level <b>${b.visceral}</b></span>`,b.score!=null&&`<span class="mchip">InBody score <b>${b.score}</b></span>`,b.bmr!=null&&`<span class="mchip">Burns at rest <b>${Math.round(b.bmr)}</b> kcal</span>`,b.ecw!=null&&`<span class="mchip">Water balance <b>${b.ecw}</b></span>`].filter(Boolean).join("");
-  const goal=b.fat_control!=null&&Math.abs(b.fat_control)>=.5?`<p class="small muted">The machine's own suggestion: ${b.fat_control<0?"lose":"gain"} ${fmtKg(Math.abs(b.fat_control))} kg of fat${b.muscle_control!=null?(Math.abs(b.muscle_control)<.5?" and keep your muscle":b.muscle_control>0?` and add ${fmtKg(b.muscle_control)} kg of muscle`:""):""}. It is a rough target from height and weight tables, not a prescription.</p>`:"";
-  const next=`<div class="mtip ibnext"><b>${nx.overdue?"Time for a new test":"Next test: around "+ibDate(nx.due)}</b>
-    <p>${nx.overdue?`Your last one was ${age>=60?Math.round(age/30)+" months":age+" days"} ago${age>=60?", so it no longer says much about today":""}.`:`In ${nx.left} ${nx.left===1?"day":"days"}. Testing more often than every four weeks mostly measures water, not progress.`} For a fair comparison: same time of day, before training, not straight after a big meal, and drinking as you normally do.</p></div>`;
+  const k=IB_METRICS[S.ibMetric]?S.ibMetric:"muscle", [,unit]=IB_METRICS[k];
+  const first=t.find(x=>ibVal(x,k)!=null), since=first&&first!==L&&ibVal(L,k)!=null?ibVal(L,k)-ibVal(first,k):null;
+  const chart=t.length>=2?`<div class="ibtrend"><div class="seg" role="tablist">${Object.entries(IB_METRICS).map(([m,[n]])=>`<button role="tab" data-act="ib-metric" data-m="${m}" class="${m===k?"on":""}" aria-selected="${m===k}">${n}</button>`).join("")}</div>
+    ${ibChart(t,k)}
+    ${since!=null?`<p class="tiny muted" style="text-align:center">${t.length} tests · ${ibSigned(since)}${k==="fat_pct"?" pts":unit} since ${ibDate(first.date)}</p>`:""}</div>`:"";
+  const next=`<div class="ibnext ${nx.overdue?"due":""}"><span class="ibg-ic">${ibIcon("cal")}</span><span class="ibnext-t"><b>${nx.overdue?"Time for a new test":"Next test"}</b><small>${nx.overdue?`Last one was ${age>=60?Math.round(age/30)+" months":age+" days"} ago`:`${ibDate(nx.due)} · in ${nx.left} ${nx.left===1?"day":"days"}`}</small></span><button class="btn ${nx.overdue?"primary":""}" data-act="ib-open" ${can?"":"disabled"}>Add</button></div>`;
   return `<section class="card ibcard"><div class="spread"><h3>Body composition</h3><span class="pill quiet tiny">${ibDate(L.date)}</span></div>
-    ${tiles}
-    <p class="ibsay">${esc(ibVerdict(L,P))}${P?` <span class="muted">Compared with ${ibDate(P.date)}.</span>`:""}</p>
-    ${trend}
-    ${sides?`<div class="ibsides">${sides}${uneven.length?`<p class="tiny muted">A gap of 5% or more is worth evening out: on one-${uneven[0][0]} moves, start with the weaker side and match its reps on the stronger one.</p>`:""}</div>`:""}
-    ${facts?`<div class="mchips" style="justify-content:flex-start">${facts}</div>`:""}
-    ${goal}
+    <div class="ibhero">${b.score!=null?ibRing(b.score):`<span class="ibg-ic big">${ibIcon("muscle")}</span>`}<p class="ibsay">${esc(ibVerdict(L,P))}</p></div>
+    ${ibTiles(L,P)}
+    ${chart}
     ${next}
-    <div class="row"><button class="btn primary" data-act="ib-open" ${can?"":"disabled"}>Add a test</button><button class="btn" data-act="ib-list">All tests (${t.length})</button></div>
-    <details class="acc"><summary>What these numbers mean</summary>
-      <p class="small"><b>Muscle</b> is skeletal muscle mass: the muscle you can train. It is the number lifting should push up, slowly. A beginner coming back might add a kilo or two over several months.</p>
-      <p class="small"><b>Body fat %</b> is how much of your weight is fat. Watch it together with muscle: weight alone can't tell you which of the two changed.</p>
-      <p class="small"><b>Visceral fat level</b> is fat around the organs. The sheet counts 1 to 9 as the healthy range.</p>
-      <p class="small"><b>Water balance</b> is the ECW ratio. Around 0.36 to 0.39 is normal; a high reading can mean you are run down, swollen or dehydrated, and makes the other numbers less reliable that day.</p>
-      <p class="small"><b>How far to trust it:</b> the machine passes a tiny current through you and estimates from how it travels, so water, food and exercise shift the result. One test is a snapshot. The direction over several tests, taken under the same conditions, is what counts.</p></details></section>`;
+    <button class="btn block" data-act="ib-report">Full report ›</button></section>`;
+}
+/* everything else the sheet printed, laid out to be glanced at; the words live in one fold at the bottom */
+function ibReportSheet(){
+  const t=ibTests(), L=t.at(-1); if(!L) return; const b=L.ib||{}, P=t.length>1?t.at(-2):null;
+  /* what the weight is made of */
+  const fatKg=ibFatKg(L), rest=b.muscle!=null&&fatKg!=null?Math.max(0,L.weight-b.muscle-fatKg):null, pc=v=>(v/L.weight*100).toFixed(1);
+  const comp=rest!=null?`<section class="card"><h3>What your ${fmtKg(L.weight)} kg is made of</h3>
+    <div class="ibcomp" role="img" aria-label="Muscle ${fmtKg(b.muscle)} kg, fat ${fmtKg(fatKg)} kg, everything else ${fmtKg(+rest.toFixed(1))} kg"><i class="m" style="width:${pc(b.muscle)}%"></i><i class="f" style="width:${pc(fatKg)}%"></i><i class="r" style="width:${pc(rest)}%"></i></div>
+    <div class="ibleg"><span><i class="m"></i><b class="num">${fmtKg(b.muscle)} kg</b><small>Muscle</small></span><span><i class="f"></i><b class="num">${fmtKg(fatKg)} kg</b><small>Fat</small></span><span><i class="r"></i><b class="num">${fmtKg(+rest.toFixed(1))} kg</b><small>Organs, bone, water</small></span></div></section>`:"";
+  /* range bars */
+  const gauges=ibGauge("fat_pct","Body fat",b.fat_pct,b.fat_pct!=null?b.fat_pct.toFixed(1)+"%":"")+ibGauge("visceral","Visceral fat",b.visceral,"level "+b.visceral)+ibGauge("ecw","Water balance",b.ecw,b.ecw)+ibGauge("whr","Waist to hip",b.whr,b.whr)+ibGauge("bmi","BMI",b.bmi,b.bmi);
+  /* part by part, laid out like the body */
+  const part=(key,name)=>{ if(b[key]==null) return `<div class="ibp none"></div>`; const pct=b["pct_"+key], fat=b["fat_"+key];
+    return `<div class="ibp"><small>${name}</small><b class="num">${b[key]}<i> kg</i></b>${pct!=null?`<div class="ibp-bar"><i style="width:${Math.max(8,Math.min(100,pct/1.3)).toFixed(0)}%"></i></div><small class="num">${Math.round(pct)}% of typical</small>`:""}${fat!=null?`<small class="num muted">fat ${fat} kg</small>`:""}</div>`; };
+  const gap=(r,l)=>r!=null&&l!=null?Math.abs(r-l)/Math.max(r,l)*100:null, side=(n,r,l)=>{ const g=gap(r,l); return g==null?"":`<span class="pill tiny ${g>=5?"warn":""}">${n} ${g<5?"even":`${r>l?"right":"left"} ${Math.round(g)}% ahead`}</span>`; };
+  const uneven=[["arm",b.right_arm,b.left_arm],["leg",b.right_leg,b.left_leg]].filter(([n,r,l])=>(gap(r,l)??0)>=5);
+  const hasParts=["right_arm","left_arm","trunk","right_leg","left_leg"].some(k=>b[k]!=null);
+  const parts=hasParts?`<section class="card"><div class="spread"><h3>Muscle, part by part</h3></div>
+    <div class="ibbody">${part("left_arm","Left arm")}${part("trunk","Trunk")}${part("right_arm","Right arm")}${part("left_leg","Left leg")}<div class="ibp fig">${ibIcon("ffm")}</div>${part("right_leg","Right leg")}</div>
+    <div class="row">${side("Arms",b.right_arm,b.left_arm)}${side("Legs",b.right_leg,b.left_leg)}</div>
+    ${uneven.length?`<p class="tiny muted">On one-${uneven[0][0]} moves, start with the weaker side and match its reps on the stronger one.</p>`:""}</section>`:"";
+  /* the rest as icon tiles */
+  const tile=(k,label,val)=>b[k]==null?"":`<div class="ibx"><span class="ibg-ic">${ibIcon(k)}</span><b class="num">${val}</b><small>${label}</small></div>`;
+  const tiles=tile("bmr","Burned at rest",Math.round(b.bmr||0)+" kcal")+tile("water","Body water",b.water+" L")+tile("ffm","Fat-free mass",b.ffm+" kg")+tile("protein","Protein",b.protein+" kg")+tile("minerals","Minerals",b.minerals+" kg")+tile("phase","Phase angle",b.phase+"°");
+  const tgt=[b.target_weight!=null&&`<span class="ibgoal">${ibIcon("target")}<b class="num">${fmtKg(b.target_weight)} kg</b><small>target weight</small></span>`,
+    b.fat_control!=null&&Math.abs(b.fat_control)>=.5&&`<span class="ibgoal">${ibIcon("fat")}<b class="num">${ibSigned(b.fat_control)} kg</b><small>fat</small></span>`,
+    b.muscle_control!=null&&`<span class="ibgoal">${ibIcon("muscle")}<b class="num">${Math.abs(b.muscle_control)<.5?"keep":ibSigned(b.muscle_control)+" kg"}</b><small>muscle</small></span>`].filter(Boolean);
+  const why=[["InBody score","the machine's overall mark out of 100."],["Body fat","how much of your weight is fat. The green band is the sheet's normal range."],["Visceral fat","fat around the organs. Level 1 to 9 is the healthy range."],["Water balance","the ECW ratio. Outside 0.36 to 0.39, that day's other numbers are less reliable."],["Waist to hip","waist divided by hip. Lower means less fat carried round the middle."],["BMI","weight for height. It can't tell muscle from fat, which is why the rest matters more."],["Burned at rest","what your body uses in a day doing nothing. More muscle raises it."],["Fat-free mass","everything that isn't fat: muscle, water, bone."],["Protein and minerals","the building material in muscle, and mostly bone."],["Phase angle","a rough marker of cell health. Higher is generally better."],["% of typical","the sheet's own comparison with someone your height: 100% is average."]];
+  openSheet(`<div class="stack-l ibrep"><div class="ibhero">${b.score!=null?ibRing(b.score,104):""}<div><div class="eyebrow">InBody test · ${ibDate(L.date)}</div><h2>Your body report</h2><p class="small">${esc(ibVerdict(L,P))}</p></div></div>
+    ${ibTiles(L,P)}
+    ${comp}
+    ${gauges?`<section class="card"><div class="spread"><h3>Where you sit</h3><span class="ibkey"><i></i>normal range</span></div>${gauges}</section>`:""}
+    ${parts}
+    ${tiles?`<section class="card"><h3>Under the hood</h3><div class="ibxs">${tiles}</div></section>`:""}
+    ${tgt.length?`<section class="card"><h3>The machine's target</h3><div class="ibgoals">${tgt.join("")}</div><p class="tiny muted">A rough target from height and weight tables, not a prescription.</p></section>`:""}
+    <details class="acc"><summary>What each number means</summary>${why.map(([k,v])=>`<p class="small"><b>${k}:</b> ${v}</p>`).join("")}</details>
+    <details class="acc"><summary>How far to trust it</summary><p class="small">The machine passes a tiny current through you and estimates from how it travels, so water, food and exercise shift the result. One test is a snapshot; the direction over several tests is what counts. Test at the same time of day, before training, not straight after a big meal.</p></details>
+    <div class="row"><button class="btn" data-act="ib-list">All tests (${t.length})</button><button class="btn ghost" data-act="close-sheet">Close</button></div></div>`);
+}
+/* ---------- body check-in: measurements plus private progress photos ----------
+   A check-in can hold several photos (photoIds; photoId is kept as the first one for older data).
+   Photos stay hidden until he taps Show, and nothing is loaded from storage before that. */
+const ckPhotoIds = c => c.photoIds?.length?c.photoIds:(c.photoId?[c.photoId]:[]);
+const allPhotos = () => (S.checkins||[]).filter(c=>c.kind!=="inbody"&&c.date).sort((a,b)=>a.date.localeCompare(b.date)).flatMap(c=>{ const ids=ckPhotoIds(c); return ids.map((id,i)=>({id,date:c.date,n:i+1,of:ids.length})); });
+const photoImg = (id,cls="") => { const u=S.photoUrls[id], ok=u&&u!=="pending"&&u!=="missing"; return `<img class="${cls}" draggable="false" alt="Progress photo" data-photo="${esc(id)}" ${ok?`src="${esc(u)}"`:""}>`; };
+/* shrink big phone photos before saving so several per check-in stay light to store and sync */
+async function shrinkPhoto(file,max=1600){
+  try{ const bmp=await createImageBitmap(file), k=Math.min(1,max/Math.max(bmp.width,bmp.height)); if(k===1&&file.size<1.5e6) return file;
+    const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const out=await new Promise(r=>c.toBlob(r,"image/jpeg",.86)); return out&&out.size<file.size?out:file; }catch(e){ return file; }
+}
+function checkinCard(){
+  const cks=S.checkins.filter(c=>c.kind!=="inbody").sort((a,b)=>b.date.localeCompare(a.date));
+  const lastW=cks.find(c=>c.weight), firstW=cks.slice().reverse().find(c=>c.weight), ps=allPhotos(), can=S.dbState==="on"&&S.canWrite;
+  const days=[...new Set(ps.map(p=>p.date))].reverse();
+  return `<section class="card"><div class="spread"><h3>Body check-in</h3>${lastW?`<span class="pill quiet num">${lastW.weight} kg${firstW&&firstW!==lastW?` · ${(lastW.weight-firstW.weight>=0?"+":"")+(lastW.weight-firstW.weight).toFixed(1)}`:""}</span>`:""}</div>
+    ${S.showCheckin?`<p class="small muted">Every two weeks, same time of day. Photos in the same spot and light.</p>
+    <div class="grid3"><label class="f" for="ck-w">Weight kg<input id="ck-w" inputmode="decimal"></label><label class="f" for="ck-waist">Waist cm<input id="ck-waist" inputmode="decimal"></label><label class="f" for="ck-arm">Arm cm<input id="ck-arm" inputmode="decimal"></label></div>
+    <label class="f" for="ck-photo">Photos (pick as many as you like: front, side, back)<input id="ck-photo" type="file" accept="image/*" multiple></label>
+    <button class="btn primary block" data-act="checkin" ${can?"":"disabled"}>Save check-in</button>`
+    :`<button class="btn block" data-act="show-checkin">+ New check-in</button>`}
+    ${ps.length?`<div class="phbar"><span><b>${ps.length} ${ps.length===1?"photo":"photos"}</b><small>${S.showPhotos?"Showing":"Hidden until you tap Show"}</small></span><span class="row">${ps.length>=2?`<button class="pill" data-act="photo-compare">Compare</button>`:""}<button class="pill ${S.showPhotos?"on":""}" data-act="photos-toggle" aria-pressed="${!!S.showPhotos}">${S.showPhotos?"Hide":"Show"}</button></span></div>`:""}
+    ${ps.length&&S.showPhotos?days.slice(0,S.photosAll?99:3).map(d=>`<div class="phday"><small class="num">${ibDate(d)}</small><div class="photos">${ps.filter(p=>p.date===d).map(p=>`<button class="phbtn" data-act="photo-compare" data-id="${esc(p.id)}" aria-label="Compare this photo">${photoImg(p.id)}</button>`).join("")}</div></div>`).join("")+(days.length>3&&!S.photosAll?`<button class="link" data-act="photos-all" style="padding-left:0">Show older photos</button>`:""):""}
+    ${cks.length?`<div class="hist">${cks.slice(0,3).map(c=>`<div class="spread small"><span>${fmtDate(c.date)}</span><span class="num muted">${[c.weight&&c.weight+" kg",c.waist&&"waist "+c.waist,c.arm&&"arm "+c.arm].filter(Boolean).join(" · ")||(ckPhotoIds(c).length>1?ckPhotoIds(c).length+" photos":"photo")}</span></div>`).join("")}</div>`:""}</section>`;
+}
+/* compare two photos: side by side, press-and-hold to swap, or one laid over the other with a fade slider */
+function photoCompareSheet(pick){
+  const ps=allPhotos(); if(ps.length<2) return;
+  const st=S.cmp||(S.cmp={a:ps[0].id,b:ps.find(p=>p.date===ps.at(-1).date).id,mode:"side",op:50}); /* same pose by default: the first photo of the first and of the latest check-in */
+  if(pick){ st.b=pick; if(st.a===pick) st.a=(ps.find(p=>p.id!==pick)||ps[0]).id; }
+  if(!ps.some(p=>p.id===st.a)) st.a=ps[0].id; if(!ps.some(p=>p.id===st.b)) st.b=ps.at(-1).id;
+  hydratePhotoUrls(true);
+  const lab=p=>`${ibDate(p.date)}${p.of>1?` · ${p.n} of ${p.of}`:""}`, A=ps.find(p=>p.id===st.a), B=ps.find(p=>p.id===st.b);
+  const sel=k=>`<label class="f">${k==="a"?"Before":"After"}<select class="sel" data-cmp="${k}">${ps.map(p=>`<option value="${esc(p.id)}" ${st[k]===p.id?"selected":""}>${esc(lab(p))}</option>`).join("")}</select></label>`;
+  const stage=st.mode==="side"?`<div class="cmp-side"><figure>${photoImg(st.a)}<figcaption>Before · ${ibDate(A.date)}</figcaption></figure><figure>${photoImg(st.b)}<figcaption>After · ${ibDate(B.date)}</figcaption></figure></div>`
+    :st.mode==="swap"?`<div class="cmp-stack" data-hold>${photoImg(st.a,"cmp-a")}${photoImg(st.b,"cmp-b")}<span class="cmp-tag" data-a="Before · ${ibDate(A.date)}" data-b="After · ${ibDate(B.date)}">Before · ${ibDate(A.date)}</span></div><p class="small muted" style="text-align:center">Press and hold the photo to see the after.</p>`
+    :`<div class="cmp-stack">${photoImg(st.a,"cmp-a")}${photoImg(st.b,"cmp-b onion")}</div><label class="cmp-fade"><span>Before</span><input type="range" min="0" max="100" value="${st.op}" data-cmp-op aria-label="Fade between before and after"><span>After</span></label>`;
+  openSheet(`<div class="stack-l"><div><div class="eyebrow">Progress photos</div><h2>Compare</h2></div>
+    <div class="seg cmpseg" role="tablist">${[["side","Side by side"],["swap","Hold to swap"],["onion","Overlay"]].map(([m,l])=>`<button role="tab" data-act="cmp-mode" data-m="${m}" class="${st.mode===m?"on":""}" aria-selected="${st.mode===m}">${l}</button>`).join("")}</div>
+    ${stage}
+    <div class="grid2 cmp-pick">${sel("a")}${sel("b")}</div>
+    <button class="btn ghost block" data-act="close-sheet">Close</button></div>`);
+  const root=document.querySelector("#sheet .sheet-card"); if(!root) return;
+  root.querySelectorAll("[data-cmp]").forEach(el=>el.onchange=()=>{ st[el.dataset.cmp]=el.value; photoCompareSheet(); });
+  const b2=root.querySelector(".cmp-b.onion"), rg=root.querySelector("[data-cmp-op]"); if(b2&&rg){ b2.style.opacity=st.op/100; rg.oninput=()=>{ st.op=+rg.value; b2.style.opacity=st.op/100; }; }
+  const hold=root.querySelector("[data-hold]"); if(hold){ const tag=hold.querySelector(".cmp-tag"), set=on=>{ hold.classList.toggle("held",on); tag.textContent=on?tag.dataset.b:tag.dataset.a; };
+    hold.onpointerdown=e=>{ e.preventDefault(); try{hold.setPointerCapture(e.pointerId);}catch(x){} set(true); }; hold.onpointerup=hold.onpointercancel=()=>set(false); hold.oncontextmenu=e=>e.preventDefault(); }
 }
 function ibSheet(){
   const st=S.ib||(S.ib={text:"",res:null}), r=st.res, b=r?.ib||{};
@@ -1059,7 +1199,7 @@ async function ibSave(btn){
     await Store.put("checkins",same?.id||uid(),{date:r.date,kind:"inbody",weight:r.ib.weight,ib:r.ib});
     /* older columns from the sheet's history row: only where nothing is saved for that date */
     for(const h of r.history){ if(have.some(x=>x.date===h.date)) continue;
-      const ib={}; if(h.muscle!=null) ib.muscle=h.muscle; if(h.fat_pct!=null) ib.fat_pct=h.fat_pct;
+      const ib={}; if(h.muscle!=null) ib.muscle=h.muscle; if(h.fat_pct!=null) ib.fat_pct=h.fat_pct; if(h.ecw!=null) ib.ecw=h.ecw;
       await Store.put("checkins",uid(),{date:h.date,kind:"inbody",weight:h.weight,ib,partial:true}); }
     S.ib=null; closeSheet(); toast("InBody test saved");
   }catch(e){ toast(e?.message?"Couldn't save: "+e.message:"Couldn't save the test"); btn.disabled=false; btn.textContent="Save test"; }

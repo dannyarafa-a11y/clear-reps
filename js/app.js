@@ -420,6 +420,7 @@ const S = {
 /* cloud features (sync, Apple Health, coach) need Supabase configured in js/config.js and a signed-in user */
 const cloudOK = () => !!(Store.state.configured && Store.session);
 try{ S.view = localStorage.getItem("cr_view") || "today"; }catch(e){}
+try{ S.progTab = localStorage.getItem("cr_prog") || "overview"; }catch(e){}
 if(!["today","learn","progress"].includes(S.view)) S.view="today";
 
 /* Phases are counted in workouts done, not calendar weeks: he trains when he can.
@@ -1505,36 +1506,30 @@ function viewProgress(){
   /* the chart opens on the lift he's done most often lately, unless he picked one */
   if(logged.length&&(!S.chartPicked||!logged.includes(S.chartEx))){ const n={}; doneWorkouts().slice(0,10).forEach(w=>new Set((w.sets||[]).filter(s=>s.done).map(s=>s.ex)).forEach(ex=>n[ex]=(n[ex]||0)+1));
     S.chartEx=logged.slice().sort((a,b)=>(n[b]||0)-(n[a]||0))[0]; }
-  const cks=S.checkins.filter(c=>c.kind!=="inbody").sort((a,b)=>b.date.localeCompare(a.date)); /* InBody tests have their own card */
-  const lastW=cks.find(c=>c.weight), firstW=cks.slice().reverse().find(c=>c.weight);
-  const photos=cks.filter(c=>c.photoId).slice(0,9);
-  const hist=doneWorkouts().slice(0,12).map(w=>{
+  const histAll=doneWorkouts().slice(0,30), hist=histAll.slice(0,S.histAll?30:6).map(w=>{
     const s=(w.sets||[]).filter(x=>x.done), can=S.dbState==="on"&&S.canWrite, saved=S.savedAs.has(w.id);
     const byEx={}; s.forEach(x=>(byEx[x.ex]=byEx[x.ex]||[]).push(x));
     const h=sessionHR(w), hrTxt=h?` · ♥ avg ${h.avg} · peak ${h.max}`:(+w.avgHr>0?` · ♥ ${Math.round(+w.avgHr)} bpm`:"");
     return `<button class="histrow" data-act="hist-open" data-id="${esc(w.id)}"><span class="histfig">${bodyFig(doneLevels(w),{cls:"mini"})}</span>
       <span class="tt"><b>${fmtDate(w.date)}</b><span>${esc(histName(w))}</span><small class="muted">${s.length} sets · ${Object.keys(byEx).length} exercises${w.durationMin?" · "+w.durationMin+" min":""}${hrTxt}</small></span><span class="chev">›</span></button>`;
   }).join("");
-  return `${notice()}<header class="top"><div class="eyebrow">Consistency beats intensity</div><h1 class="hello">Progress</h1></header>
-  ${progressTiles()}
-  ${planCard()}
-  ${paceCard()}
+  const tabs=[["overview","Overview"],["lifts","Lifts"],["body","Health"],["log","Log"]], tab=tabs.some(([k])=>k===S.progTab)?S.progTab:"overview";
+  const page={
+    overview:()=>`${progressTiles()}
   <section class="card"><div class="spread"><h3>Last 8 weeks</h3><span class="small muted">workouts / week</span></div>${weekStrip()}</section>
-  <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
+  ${planCard()}`,
+    lifts:()=>`  <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
     ${logged.length?strengthChart(S.chartEx):`<p class="small muted">After your first couple of workouts, a line shows each lift going up.</p>`}</section>
-  ${inbodyCard()}
-  <section class="card"><div class="spread"><h3>Body check-in</h3>${lastW?`<span class="pill quiet num">${lastW.weight} kg${firstW&&firstW!==lastW?` · ${(lastW.weight-firstW.weight>=0?"+":"")+(lastW.weight-firstW.weight).toFixed(1)}`:""}</span>`:""}</div>
-    ${S.showCheckin?`<p class="small muted">Every two weeks, same time of day. Photos in the same spot and light.</p>
-    <div class="grid3"><label class="f" for="ck-w">Weight kg<input id="ck-w" inputmode="decimal"></label><label class="f" for="ck-waist">Waist cm<input id="ck-waist" inputmode="decimal"></label><label class="f" for="ck-arm">Arm cm<input id="ck-arm" inputmode="decimal"></label></div>
-    <label class="f" for="ck-photo">Photo<input id="ck-photo" type="file" accept="image/*"></label>
-    <button class="btn primary block" data-act="checkin" ${S.dbState!=="on"||!S.canWrite?"disabled":""}>Save check-in</button>`
-    :`<button class="btn block" data-act="show-checkin">+ New check-in</button>`}
-    ${photos.length?`<div class="photos">${photos.map(c=>{ const u=S.photoUrls[c.photoId]; return `<figure><img alt="Progress photo ${fmtDate(c.date)}" data-photo="${esc(c.photoId)}" ${u&&u!=="pending"&&u!=="missing"?`src="${esc(u)}"`:""}><figcaption class="num">${fmtDate(c.date)}</figcaption></figure>`; }).join("")}</div>`:""}
-    ${cks.length?`<div class="hist">${cks.slice(0,5).map(c=>`<div class="spread small"><span>${fmtDate(c.date)}</span><span class="num muted">${[c.weight&&c.weight+" kg",c.waist&&"waist "+c.waist,c.arm&&"arm "+c.arm].filter(Boolean).join(" · ")||"photo"}</span></div>`).join("")}</div>`:""}</section>
-  ${learnedCard()}
-  ${healthProgress()}
-  <section class="card"><h3>History</h3>${hist||`<p class="small muted">Your finished workouts show up here.</p>`}</section>
-  ${accountCard()}`;
+  ${paceCard()}
+  ${learnedCard()}`,
+    body:()=>`${inbodyCard()}
+  ${checkinCard()}
+  ${healthProgress()}`,
+    log:()=>`<section class="card"><h3>History</h3>${hist||`<p class="small muted">Your finished workouts show up here.</p>`}${histAll.length>6&&!S.histAll?`<button class="btn block" data-act="hist-all">Show older workouts</button>`:""}</section>
+  ${accountCard()}`};
+  return `${notice()}<header class="top"><h1 class="hello">Progress</h1></header>
+  <div class="seg progseg" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="prog-tab" data-v="${k}" class="${k===tab?"on":""}" aria-selected="${k===tab}">${l}</button>`).join("")}</div>
+  ${page[tab]()}`;
 }
 /* ---------- backup & sync (Supabase) ---------- */
 function syncPill(){
@@ -1603,7 +1598,7 @@ function strengthChart(exId){
     <circle cx="${x(pts.length-1)}" cy="${y(last.v)}" r="4.5" fill="var(--accent)"/>
     <text x="${pl}" y="${H-5}" font-size="9" fill="var(--muted)">${fmtDate(first.d)}</text><text x="${W-pr}" y="${H-5}" text-anchor="end" font-size="9" fill="var(--muted)">${fmtDate(last.d)}</text></svg>
     <p class="small"><b class="num" style="color:var(--accent)">${diff>=0?"+":""}${diff.toFixed(1)}${e.inc===0?(e.timed?" s":" reps"):" kg"}</b> <span class="muted">${e.inc===0?"best set":"estimated max"} since ${fmtDate(first.d)}</span></p>
-    ${e.inc===0?"":`<p class="tiny muted">Estimated max is the most you could probably lift once, worked out from the weight and reps you logged. It lets a set of 40 kg × 12 be compared fairly with 45 kg × 8.</p>`}`;
+    ${e.inc===0?"":`<details class="acc"><summary>What is estimated max?</summary><p class="small">Estimated max is the most you could probably lift once, worked out from the weight and reps you logged. It lets a set of 40 kg × 12 be compared fairly with 45 kg × 8.</p></details>`}`;
 }
 
 
@@ -1690,7 +1685,7 @@ document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]"); if(!b) return;
   if(["INPUT","SELECT","TEXTAREA"].includes(b.tagName)) return;
   const a=b.dataset.act;
-  if(a==="go-signin"){ go(()=>{ S.view="progress"; S.paused=!!S.active; }); setTimeout(()=>{ const e=$("#acct-email"); if(e){ e.scrollIntoView({behavior:"smooth",block:"center"}); } },350); return; }
+  if(a==="go-signin"){ go(()=>{ S.view="progress"; S.progTab="log"; S.paused=!!S.active; }); setTimeout(()=>{ const e=$("#acct-email"); if(e){ e.scrollIntoView({behavior:"smooth",block:"center"}); } },350); return; }
   if(a==="tab"){ go(()=>{ S.view=b.dataset.v; S.paused=!!S.active; try{localStorage.setItem("cr_view",S.view);}catch(e){} if(S.view!=="coach") S.coachFocus=null; }); }
   else if(a==="start"){ closeSheet(); startSession(b.dataset.day); }
   else if(a==="refresh-yes"||a==="refresh-no"){ const r=refreshDue(); if(!r) return;
@@ -1709,6 +1704,15 @@ document.addEventListener("click",async ev=>{
   else if(a==="ib-read"){ const t=$("#ib-text")?.value||""; S.ib={text:t,res:ibParse(t)}; ibSheet(); setTimeout(()=>document.querySelector("#sheet .sheet-card")?.scrollTo({top:9999,behavior:"smooth"}),50); }
   else if(a==="ib-save"){ ibSave(b); }
   else if(a==="ib-list"){ ibListSheet(); }
+  else if(a==="ib-report"){ ibReportSheet(); }
+  else if(a==="ib-metric"){ S.ibMetric=b.dataset.m; render(); }
+  else if(a==="prog-tab"){ S.progTab=b.dataset.v; try{localStorage.setItem("cr_prog",S.progTab);}catch(e){} render(); window.scrollTo(0,0); }
+  else if(a==="hl-all"){ S.hlAll=true; render(); }
+  else if(a==="hist-all"){ S.histAll=true; render(); }
+  else if(a==="photos-toggle"){ S.showPhotos=!S.showPhotos; if(S.showPhotos) hydratePhotoUrls(true); render(); }
+  else if(a==="photos-all"){ S.photosAll=true; render(); }
+  else if(a==="photo-compare"){ photoCompareSheet(b.dataset.id); }
+  else if(a==="cmp-mode"){ if(S.cmp) S.cmp.mode=b.dataset.m; photoCompareSheet(); }
   else if(a==="ib-del"){ if(b.dataset.confirm!=="1"){ b.dataset.confirm="1"; b.textContent="Tap again to delete"; setTimeout(()=>{ b.dataset.confirm=""; b.textContent="Delete"; },3000); return; }
     try{ await Store.del("checkins",b.dataset.id); S.checkins=S.checkins.filter(c=>c.id!==b.dataset.id); ibListSheet(); render(); toast("Test deleted"); }catch(e){ toast("Couldn't delete"); } }
   else if(a==="month-pick"){ monthSheet(b.dataset.m); }
@@ -1908,7 +1912,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="split"){ const v=b.dataset.v; if(splitKind()===v) return; if(S.active){ toast("Finish this workout first"); return; } if(await saveSettings({split:v})){ applyBlock(); render(); if($("#sheet .settings")) settingsSheet(); else if(!$("#sheet").hidden) pickDaySheet(); toast(v==="abc"?"Switched to the 3-day split":"Switched to 4 full-body workouts"); } }
   else if(a==="watch-remind"){ if(await saveSettings({watchRemind:!watchRemind()})){ settingsSheet(); } }
   else if(a==="watch-ok"){ if(S.active){ S.active.watchOn=true; saveActiveSoon(); } const c=b.closest(".watchnote"); if(c) c.remove(); }
-  else if(a==="settings-sync"){ closeSheet(); go(()=>{ S.view="progress"; S.paused=!!S.active; }); setTimeout(()=>($("#acct-email")||$("[data-act=sync-now]"))?.scrollIntoView({behavior:"smooth",block:"center"}),350); }
+  else if(a==="settings-sync"){ closeSheet(); go(()=>{ S.view="progress"; S.progTab="log"; S.paused=!!S.active; }); setTimeout(()=>($("#acct-email")||$("[data-act=sync-now]"))?.scrollIntoView({behavior:"smooth",block:"center"}),350); }
   else if(a==="gym-t"){ const keys=allEqKeys(), g=gymSet()||new Set(keys), k=b.dataset.k; g.has(k)?g.delete(k):g.add(k); setGym(keys.filter(x=>g.has(x))); }
   else if(a==="gym-all"){ const keys=allEqKeys(), g=gymSet(); setGym(g&&keys.every(k=>g.has(k))?[]:keys); }
   else if(a==="gym-done"){ if(gymT){ clearTimeout(gymT); gymT=null; writeSettings(); } if(S.gymFrom==="pick"){ pickDaySheet(); sheetTop(); } else if(S.gymFrom==="settings"){ settingsSheet(); sheetTop(); } else closeSheet(); render(); }
@@ -2272,20 +2276,22 @@ async function startSession(dayId){
 async function saveCheckin(btn){
   const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null;};
   const c={date:todayISO(),weight:num($("#ck-w").value),waist:num($("#ck-waist").value),arm:num($("#ck-arm").value),photoId:null};
-  const f=$("#ck-photo")?.files?.[0];
-  if(!c.weight&&!c.waist&&!c.arm&&!f){ toast("Add a measurement or a photo"); return; }
+  const fs=[...($("#ck-photo")?.files||[])].slice(0,12);
+  if(!c.weight&&!c.waist&&!c.arm&&!fs.length){ toast("Add a measurement or a photo"); return; }
   btn.disabled=true; btn.textContent="Saving…";
   try{
-    if(f){ const id="ph_"+uid(); await Store.putBlob(id,f); c.photoId=id; S.photoUrls[id]=URL.createObjectURL(f); }
+    const ids=[]; for(const f of fs){ const id="ph_"+uid(), small=await shrinkPhoto(f); await Store.putBlob(id,small); ids.push(id); S.photoUrls[id]=URL.createObjectURL(small); }
+    if(ids.length){ c.photoId=ids[0]; c.photoIds=ids; } /* photoId stays as the first one so older versions still show it */
     await Store.put("checkins",uid(),c);
     S.showCheckin=false;
     toast("Check-in saved");
   }catch(e){ toast(e?.message?"Couldn't save: "+e.message:"Couldn't save the check-in"); btn.disabled=false; btn.textContent="Save check-in"; }
 }
 /* progress photos live on the phone (and in Storage when signed in); resolve their URLs lazily */
-function hydratePhotoUrls(){
-  S.checkins.filter(c=>c.photoId&&!S.photoUrls[c.photoId]).forEach(c=>{ S.photoUrls[c.photoId]="pending";
-    Store.blobUrl(c.photoId).then(u=>{ S.photoUrls[c.photoId]=u||"missing"; const img=document.querySelector(`img[data-photo="${CSS.escape(c.photoId)}"]`); if(img&&u) img.src=u; }); });
+function hydratePhotoUrls(force){
+  if(!force&&!S.showPhotos) return; /* hidden by default: nothing is read from storage until he asks to see them */
+  allPhotos().map(p=>p.id).filter(id=>!S.photoUrls[id]).forEach(id=>{ S.photoUrls[id]="pending";
+    Store.blobUrl(id).then(u=>{ S.photoUrls[id]=u||"missing"; if(u) document.querySelectorAll(`img[data-photo="${CSS.escape(id)}"]`).forEach(img=>img.src=u); }); });
 }
 
 /* ---------- boot ---------- */
@@ -2312,7 +2318,7 @@ render();
   Store.subscribe("checkins",list=>{ S.checkins=list; hydratePhotoUrls(); if(!inSession()) render(); });
   /* cloud: optional */
   if(Store.configure(window.CR_CONFIG)){
-    Store.subscribe("auth",()=>{ if(Store.state.recovery&&S.view!=="progress"&&!S.active){ S.view="progress"; setTimeout(()=>$("#acct-newpass")?.scrollIntoView({block:"center"}),300); } if(cloudOK()) loadHealth(false); else { S.health={state:"off",days:[],workouts:[],hr:[]}; } if(!inSession()) render(); });
+    Store.subscribe("auth",()=>{ if(Store.state.recovery&&!S.active){ S.view="progress"; S.progTab="log"; setTimeout(()=>$("#acct-newpass")?.scrollIntoView({block:"center"}),300); } if(cloudOK()) loadHealth(false); else { S.health={state:"off",days:[],workouts:[],hr:[]}; } if(!inSession()) render(); });
     Store.subscribe("sync",()=>{ const el=$("#syncpill"); if(el) el.outerHTML=syncPill(); });
   }
 })();
