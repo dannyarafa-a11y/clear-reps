@@ -1846,7 +1846,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="del-set"){ const id=b.dataset.ex, last=S.active.sets.filter(x=>x.ex===id&&!x.done).at(-1); if(last) S.active.sets=S.active.sets.filter(x=>x!==last); updateLogger(); saveActiveSoon(); }
   else if(a==="cancel-session"){
     if(b.dataset.confirm!=="1"){ b.dataset.confirm="1"; b.textContent="Tap again to discard"; setTimeout(()=>{b.dataset.confirm="";b.textContent="Discard workout";},3000); return; }
-    const id=S.active.id; S.active=null; S.paused=false; stopRest(); render(); try{await Store.del("workouts",id);}catch(e){} toast("Workout discarded");
+    const id=S.active.id; S.active=null; S.paused=false; stopRest(); render(); try{await Store.del("workouts",id);}catch(e){} toast("Workout discarded"); if(window.crUpdate){ setTimeout(()=>location.reload(),600); } /* a new version arrived mid-workout: switch now */
   }
   else if(a==="finish"){
     const w=S.active; w.status="done"; w.finishedAt=new Date().toISOString(); w.durationMin=Math.max(1,Math.round((Date.now()-new Date(w.startedAt).getTime())/6e4));
@@ -2214,6 +2214,7 @@ async function ensureStart(){
 }
 /* a session that carries its own exercise list: Just train (empty) or Do again (copied) */
 async function startCustom({dayId,dayName,ex,counts,plan}){
+  if(window.crUpdate&&!S.active){ toast("Getting the new version first. Tap start again in a second."); setTimeout(()=>location.reload(),900); return; }
   if(!(S.dbState==="on"&&S.canWrite)){ toast("Still loading. One second."); return; }
   if(S.active){ toast("Finish or discard the workout in progress first"); return; }
   await ensureStart();
@@ -2254,6 +2255,7 @@ async function addEquip(){
   if(ok){ gymSheet(); render(); toast(`Added ${name}`); }
 }
 async function startSession(dayId){
+  if(window.crUpdate&&!S.active){ toast("Getting the new version first. Tap start again in a second."); setTimeout(()=>location.reload(),900); return; }
   if(dayId==="free") return startCustom({dayId:"free",dayName:"My own workout",ex:[]});
   await ensureStart();
   const day=dayById(dayId), wk=currentWeek(), ph=phaseFor(wk);
