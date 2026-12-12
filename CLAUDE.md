@@ -193,3 +193,5 @@ report (`ibReportSheet`) adds a make-up bar, range bars against the sheet's norm
 Body check-in takes several photos (`photoIds`; `photoId` stays as the first for old data), shrunk to 1600 px
 before saving. Photos are hidden and not loaded until he taps Show (`S.showPhotos`). `photoCompareSheet` compares
 two photos side by side, press-and-hold to swap, or overlaid with a fade slider (`S.cmp`).
+
+v3.14.1: no plan trim takes an exercise below 2 sets. Recovery/overwork cuts (`planAdjust`) only touch lifts with 3+ sets; "brutal" and low-readiness trims (`learnAdjust`) land on the last two lifts with 3+ sets (`trimTail`) and name them. Back-to-back days used to leave finishers at 1 set.

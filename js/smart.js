@@ -120,8 +120,10 @@ function planAdjust(day,res,ph,st){
     const prim=e.m.filter(m=>st.mus[m]);
     const over=prim.filter(m=>st.mus[m].k==="over"), rec=prim.filter(m=>st.mus[m].recovering), high=prim.filter(m=>st.mus[m].k==="high");
     const low=prim.length&&prim.every(m=>["none","light"].includes(st.mus[m].k)&&!st.mus[m].recovering);
-    if(over.length){ n=Math.max(1,base-1); type="over"; mus=over; }
-    else if(rec.length&&base>1){ const hi=rec.some(m=>st.mus[m].rec.f>=REC_HI); n=Math.max(1,base-(hi&&base>=3?2:1)); type="rec"; mus=rec; }
+    /* never below 2 sets: a single set is barely worth walking to the machine for. So only 3+ set lifts get trimmed;
+       2-set finishers stay as they are (the main lifts already take the cut). */
+    if(over.length&&base>2){ n=base-1; type="over"; mus=over; }
+    else if(rec.length&&base>2){ const hi=rec.some(m=>st.mus[m].rec.f>=REC_HI); n=Math.max(2,base-(hi&&base>=4?2:1)); type="rec"; mus=rec; }
     else if(high.length&&base>2){ n=base-1; type="high"; mus=high; }
     if(n!==base) adj.push({ex:id,from:base,to:n,type,mus,why:type==="rec"?mus.map(m=>recWhy(m,st.mus[m].rec)).join("; ")+".":ADJ_WHY[type](mus)});
   });
@@ -562,16 +564,18 @@ function lowReadiness(){ try{ const r=readiness(); return r&&r.k==="easy"?r:null
 function learnAdjust(ids,baseSets){
   const notes=[], sets={...baseSets}, wf={}, ph=phaseFor(currentWeek()), why={}, tag=(id,t)=>{ (why[id]=why[id]||[]).push(t); };
   const ret=returnState();
-  if(ret){ ids.forEach(id=>{ sets[id]=Math.max(1,sets[id]-1); if(ret.factor<1) wf[id]=ret.factor; tag(id,`Easing back in after ${ret.off} days off.`); });
+  if(ret){ ids.forEach(id=>{ sets[id]=Math.max(Math.min(2,sets[id]),sets[id]-1); if(ret.factor<1) wf[id]=ret.factor; tag(id,`Easing back in after ${ret.off} days off.`); });
     notes.push({k:"return",t:`<b>Welcome back.</b> ${ret.since?`Session ${ret.since+1} of ${ret.sessions}`:`${ret.off} days off`}, so one set less on everything${ret.factor<1?` and weights about ${Math.round((1-ret.factor)*100)}% lighter`:""}. Your body keeps most of its strength, this just lets the joints catch up.`}); }
   const lastW=doneWorkouts().find(x=>x.id!==S.active?.id), gapH=lastW?(Date.now()-setTimeMs(lastW))/36e5:null;
   if(!ret&&gapH!=null&&gapH<30){ const rc=recovery().mus, tired=Object.keys(rc).filter(m=>rc[m].f>=REC_ON&&ids.some(id=>EX[id]?.m.includes(m)));
     notes.push({k:"b2b",t:`<b>Back-to-back day.</b> ${tired.length?`${esc(mNames(tired.slice(0,4)))} ${tired.length===1?"is":"are"} still recovering from last time, so ${tired.length===1?"it gets":"they get"} fewer sets. The fresh muscles carry today.`:"Nothing you're training today is still recovering, so it runs as planned."}`}); }
   const sf=sessionFeelTrend();
-  if(!ret&&sf==="hard"){ const tail=ids.slice(-2); tail.forEach(id=>{ sets[id]=Math.max(1,sets[id]-1); tag(id,"Your last two sessions felt brutal."); }); notes.push({k:"hard",t:`<b>Last two sessions felt brutal.</b> One set less on the last two exercises today.`}); }
+  /* trims never take an exercise below 2 sets, so they land on the last two lifts that have 3+ */
+  const trimTail=()=>ids.filter(id=>sets[id]>2).slice(-2), trimNames=t=>t.length?esc(t.map(id=>EX[id].n).join(" and ")):"";
+  if(!ret&&sf==="hard"){ const tail=trimTail(); tail.forEach(id=>{ sets[id]--; tag(id,"Your last two sessions felt brutal."); }); notes.push({k:"hard",t:`<b>Last two sessions felt brutal.</b> ${tail.length?`One set less on ${trimNames(tail)} today.`:"Stop each set at Good today."}`}); }
   if(!ret&&sf==="easy"&&ph.key!=="deload"){ ids.slice(0,2).forEach(id=>sets[id]=Math.min(5,sets[id]+1)); notes.push({k:"easy",t:`<b>Your last three sessions felt easy.</b> One extra set on the first two exercises.`}); }
   const rd=lowReadiness();
-  if(rd&&!ret){ const tail=ids.slice(-2); tail.forEach(id=>{ sets[id]=Math.max(1,sets[id]-1); tag(id,"Your watch shows low recovery today."); }); notes.push({k:"ready",t:`<b>Recovery looks low</b>${rd.sleep!=null&&rd.sleep<6?` (${(+rd.sleep).toFixed(1)} h sleep)`:""}${rd.delta!=null&&rd.delta>=5?` (resting heart rate +${Math.round(rd.delta)})`:""}. One set less on the last two exercises; stop sets at Good.`}); }
+  if(rd&&!ret){ const tail=trimTail(); tail.forEach(id=>{ sets[id]--; tag(id,"Your watch shows low recovery today."); }); notes.push({k:"ready",t:`<b>Recovery looks low</b>${rd.sleep!=null&&rd.sleep<6?` (${(+rd.sleep).toFixed(1)} h sleep)`:""}${rd.delta!=null&&rd.delta>=5?` (resting heart rate +${Math.round(rd.delta)})`:""}. ${tail.length?`One set less on ${trimNames(tail)}; `:""}stop sets at Good.`}); }
   ids.forEach(id=>{ const e=EX[id]; if(!e||e.inc===0) return; const ft=feelTrend(id,2);
     if(tooHeavy(id)&&!ret){ wf[id]=Math.min(wf[id]||1,.92); tag(id,"Reps fell under the range last time."); notes.push({k:"tough",id,t:`<b>${esc(e.n)}:</b> reps fell under ${e.r[0]} last time and most sets felt tough, so about 8% lighter today to rebuild reps.`}); }
     else if(stalled(id)&&!ret){ wf[id]=Math.min(wf[id]||1,.9); tag(id,"Stuck at the same weight for three sessions; a small drop helps you build past it."); notes.push({k:"stall",id,t:`<b>${esc(e.n)} has stalled</b> for three sessions. Dropping about 10% and building back up usually breaks it. If it stalls again, try a swap.`}); }
