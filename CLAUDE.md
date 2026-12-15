@@ -203,3 +203,5 @@ about the gap since the last workout (`dayStatus`: done today / in a row / 2 day
 and "N of goal this week". Progress → Overview "Your calendar" (`calendarCard`) replaces the 8-week bars: 8 weeks of dots
 with a count per week (mint when the goal is hit), average days apart, longest gap, back-to-back days, weeks-in-a-row
 streak, and a 2 / 3 / 4 a week goal switch (`settings.weekGoal`, default 3). Tapping a dot opens that workout.
+
+v3.15.1: weeks start on Sunday everywhere (`weekStart`): Your days, calendar, weekly goal, monthly report weeks, and the "Nth workout this week" counts (which used to be a rolling 7 days).

@@ -689,7 +689,7 @@ function monthReport(mk){
   if(!ws.length){ L.push("No workouts logged this month."); return L.join("\n"); }
   /* attendance */
   const days=ws.map(w=>w.date), gaps=[]; for(let i=1;i<all.length;i++){ const g=daysBetween(all[i-1].date,all[i].date); if(g>=7&&monthKey(all[i].date)===mk) gaps.push(`${g} days before ${all[i].date}`); }
-  const weeks={}; ws.forEach(w=>{ const d=new Date(w.date+"T12:00:00"); const mon=new Date(d); mon.setDate(d.getDate()-((d.getDay()+6)%7)); const k=mon.toISOString().slice(0,10); weeks[k]=(weeks[k]||0)+1; });
+  const weeks={}; ws.forEach(w=>{ const d=new Date(w.date+"T12:00:00"); const mon=new Date(d); mon.setDate(d.getDate()-d.getDay()); const k=mon.toISOString().slice(0,10); weeks[k]=(weeks[k]||0)+1; });
   const totalSets=ws.reduce((a,w)=>a+(w.sets||[]).filter(s=>s.done).length,0), mins=ws.map(w=>w.durationMin).filter(Boolean);
   L.push(`## Attendance`,`- Workouts: ${ws.length} (${ws.filter(w=>w.where==="home").length} at home). Total sets: ${totalSets}. Average length: ${mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length)+" min":"n/a"}.`,`- Per week (week starting): ${Object.entries(weeks).map(([k,v])=>`${k}: ${v}`).join(" · ")}`,`- Breaks of a week or more: ${gaps.length?gaps.join("; "):"none"}`,"");
   /* muscle volume */
@@ -1213,7 +1213,7 @@ async function ibSave(btn){
    Home gets the last two weeks as dots (Mon–Sun rows) with one plain line about the gap since the last workout.
    Progress gets eight weeks as a calendar with how far apart workouts were. Soft goal: settings.weekGoal (3). */
 const isoAdd=(iso,n)=>{ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
-const weekStart=iso=>{ const d=new Date(iso+"T12:00:00"), k=(d.getDay()+6)%7; return isoAdd(iso,-k); }; /* Monday */
+const weekStart=iso=>{ const d=new Date(iso+"T12:00:00"); return isoAdd(iso,-d.getDay()); }; /* weeks start on Sunday (Egypt) */
 function trainedDays(){ const m={}; doneWorkouts().forEach(w=>{ if(w.date) (m[w.date]=m[w.date]||[]).push(w); }); return m; }
 function dayStatus(){
   const t=todayISO(), m=trainedDays(), dates=Object.keys(m).sort(), last=dates.at(-1);
@@ -1226,7 +1226,7 @@ function dayStatus(){
   else if(gap===1) line=run>=2?`${run} days in a row up to yesterday. A rest day today is fine.`:"Trained yesterday. Go today or rest, both work.";
   else if(gap===2) line="2 days off. A good day to train.";
   else { line=`${gap} days since your last workout. Today's the day to get one in.`; tone="nudge"; }
-  const left=Math.max(0,goal-thisWk), dleft=7-((new Date(t+"T12:00:00").getDay()+6)%7);
+  const left=Math.max(0,goal-thisWk), dleft=7-new Date(t+"T12:00:00").getDay();
   const wkLine=left?`${thisWk} of ${goal} this week · ${left} to go, ${dleft} ${dleft===1?"day":"days"} left`:`${thisWk} this week · goal of ${goal} reached`;
   return {line,tone,wkLine,gap,run,thisWk,goal};
 }
@@ -1238,7 +1238,7 @@ function daysCard(){
   const t=todayISO(), m=trainedDays(), st=dayStatus(), w0=weekStart(t), w1=isoAdd(w0,-7);
   return `<section class="card dayscard ${st.tone}"><div class="spread"><h3>Your days</h3><button class="link small" data-act="go-cal">Calendar</button></div>
     <p class="dline">${esc(st.line)}</p>
-    <div class="dgrid"><span></span>${["M","T","W","T","F","S","S"].map(x=>`<span class="dh">${x}</span>`).join("")}
+    <div class="dgrid"><span></span>${["S","M","T","W","T","F","S"].map(x=>`<span class="dh">${x}</span>`).join("")}
       <span class="dl">Last wk</span>${dotRow(w1,m,t)}<span class="dl">This wk</span>${dotRow(w0,m,t)}</div>
     <p class="small muted" style="margin:8px 0 0">${esc(st.wkLine)}</p></section>`;
 }
@@ -1253,7 +1253,7 @@ function calendarCard(){
   let streak=0; for(let k=1;k<=52;k++){ const s=isoAdd(w0,-7*k), n=Object.keys(m).filter(d=>d>=s&&d<isoAdd(s,7)).length; if(n>=goal) streak++; else break; }
   if(Object.keys(m).filter(d=>d>=w0).length>=goal) streak++;
   return `<section class="card calcard"><div class="spread"><h3>Your calendar</h3><span class="small muted">last 8 weeks</span></div>
-    <div class="dgrid cal"><span></span>${["M","T","W","T","F","S","S"].map(x=>`<span class="dh">${x}</span>`).join("")}<span class="dh">#</span>${rows}</div>
+    <div class="dgrid cal"><span></span>${["S","M","T","W","T","F","S"].map(x=>`<span class="dh">${x}</span>`).join("")}<span class="dh">#</span>${rows}</div>
     ${ds.length>1?`<div class="calstats"><div><b class="num">${avg.toFixed(1)}</b><span>days apart on average</span></div><div><b class="num">${longest}</b><span>longest gap (days)</span></div><div><b class="num">${b2b}</b><span>back-to-back days</span></div></div>`:""}
     <p class="small muted" style="margin:8px 0 0">${streak?`${streak} ${streak===1?"week":"weeks"} in a row at ${goal}+ workouts. `:""}About 2 days apart is the sweet spot: muscles recover in 48 hours or so. Tap a dot to open that workout.</p>
     <div class="seg goalseg" role="group" aria-label="Weekly goal">${[2,3,4].map(g=>`<button class="${g===goal?"on":""}" data-act="week-goal" data-v="${g}">${g} a week</button>`).join("")}</div></section>`;

@@ -815,7 +815,7 @@ function viewToday(){
     <button class="link" data-act="pick-day">See the exercises or pick another workout</button>
   </section>
   <div class="tiles">
-    <div class="tile mint"><b class="tl">${usingCustom()?"Your rotation":"Round "+r.round}</b><div class="rdots">${roundDots(r)}</div><span>${r.idx?`${r.idx} down, ${r.len-r.idx} to go.`:"A fresh round."} No deadline.${(()=>{ const n=doneWorkouts().filter(x=>daysBetween(x.date,todayISO())<7).length; return n?` <b>${n} ${n===1?"workout":"workouts"} this week</b>, your own included.`:""; })()}</span></div>
+    <div class="tile mint"><b class="tl">${usingCustom()?"Your rotation":"Round "+r.round}</b><div class="rdots">${roundDots(r)}</div><span>${r.idx?`${r.idx} down, ${r.len-r.idx} to go.`:"A fresh round."} No deadline.${(()=>{ const n=doneWorkouts().filter(x=>x.date>=weekStart(todayISO())).length; return n?` <b>${n} ${n===1?"workout":"workouts"} this week</b>, your own included.`:""; })()}</span></div>
     ${winTile}
   </div>
   ${daysCard()}
@@ -1076,7 +1076,7 @@ function finishView(day){
   const w=S.active, done=(w.sets||[]).filter(s=>s.done);
   const mins=Math.max(1,Math.round((Date.now()-new Date(w.startedAt).getTime())/6e4));
   const wins=sessionWins(w), list=planDays(), pi=list.findIndex(d=>d.id===w.dayId), lastOfRound=pi>=0&&pi===list.length-1;
-  const nWeek=doneWorkouts().filter(x=>x.id!==w.id&&daysBetween(x.date,todayISO())<7).length+1, ord=n=>n+(n%10===1&&n!==11?"st":n%10===2&&n!==12?"nd":n%10===3&&n!==13?"rd":"th");
+  const nWeek=doneWorkouts().filter(x=>x.id!==w.id&&x.date>=weekStart(todayISO())).length+1, ord=n=>n+(n%10===1&&n!==11?"st":n%10===2&&n!==12?"nd":n%10===3&&n!==13?"rd":"th");
   const head=wins.up.length?`${wins.up.length} ${wins.up.length===1?"lift":"lifts"} went up today.`:wins.n&&wins.first===wins.n?"First one in the book.":nWeek>1?`Your ${ord(nWeek)} workout this week.`:"You showed up. That counts.";
   const sub=wins.up.length?`${listAnd(wins.up.slice(0,3).map((id,i)=>i?lc1(EX[id].n):EX[id].n))}${wins.up.length>3?` and ${wins.up.length-3} more`:""}: more weight or more reps than last time.`
     :wins.n&&wins.first===wins.n?"These are your starting numbers. Every workout from here builds on them."
@@ -1858,7 +1858,7 @@ document.addEventListener("click",async ev=>{
     w.names=Object.fromEntries([...new Set(w.sets.map(s=>s.ex))].filter(id=>EX[id]&&!EX[id].placeholder).map(id=>[id,EX[id].n]));
     if(w.dayId==="free") w.dayName=freeName(w);
     await saveActive(); S.workouts=[w,...S.workouts.filter(x=>x.id!==w.id)]; S.active=null; S.paused=false; S.step=0; stopRest(); try{wake?.release();}catch(e){}
-    const nW=doneWorkouts().filter(x=>daysBetween(x.date,todayISO())<7).length;
+    const nW=doneWorkouts().filter(x=>x.date>=weekStart(todayISO())).length;
     go(()=>{}); toast(nW>1?`Saved. That's ${nW} workouts this week 🎉`:"Saved. Nice work 🎉");
   }
   else if(a==="ask-ex"){ closeSheet(); go(()=>{ S.coachFocus=b.dataset.ex; S.paused=!!S.active; S.view="coach"; }); }
