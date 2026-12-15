@@ -1208,3 +1208,53 @@ async function ibSave(btn){
     S.ib=null; closeSheet(); toast("InBody test saved");
   }catch(e){ toast(e?.message?"Couldn't save: "+e.message:"Couldn't save the test"); btn.disabled=false; btn.textContent="Save test"; }
 }
+
+/* ---------- your days: when he trained, gaps, back-to-backs ----------
+   Home gets the last two weeks as dots (Mon–Sun rows) with one plain line about the gap since the last workout.
+   Progress gets eight weeks as a calendar with how far apart workouts were. Soft goal: settings.weekGoal (3). */
+const isoAdd=(iso,n)=>{ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+const weekStart=iso=>{ const d=new Date(iso+"T12:00:00"), k=(d.getDay()+6)%7; return isoAdd(iso,-k); }; /* Monday */
+function trainedDays(){ const m={}; doneWorkouts().forEach(w=>{ if(w.date) (m[w.date]=m[w.date]||[]).push(w); }); return m; }
+function dayStatus(){
+  const t=todayISO(), m=trainedDays(), dates=Object.keys(m).sort(), last=dates.at(-1);
+  const gap=last?daysBetween(last,t):null, goal=S.settings?.weekGoal||3;
+  const thisWk=dates.filter(d=>d>=weekStart(t)).length;
+  let run=0; for(let d=last;d&&m[d];d=isoAdd(d,-1)) run++;
+  let line, tone="";
+  if(gap==null) line="Your first workout starts the calendar.";
+  else if(gap===0) line=run>=2?`Done today. That's ${run} days in a row, so take a rest day next.`:"Done today. Nice.";
+  else if(gap===1) line=run>=2?`${run} days in a row up to yesterday. A rest day today is fine.`:"Trained yesterday. Go today or rest, both work.";
+  else if(gap===2) line="2 days off. A good day to train.";
+  else { line=`${gap} days since your last workout. Today's the day to get one in.`; tone="nudge"; }
+  const left=Math.max(0,goal-thisWk), dleft=7-((new Date(t+"T12:00:00").getDay()+6)%7);
+  const wkLine=left?`${thisWk} of ${goal} this week · ${left} to go, ${dleft} ${dleft===1?"day":"days"} left`:`${thisWk} this week · goal of ${goal} reached`;
+  return {line,tone,wkLine,gap,run,thisWk,goal};
+}
+function dotRow(start,m,t){
+  return Array.from({length:7},(_,i)=>{ const d=isoAdd(start,i), n=(m[d]||[]).length, fut=d>t;
+    return `<button class="dd ${n?"on":""} ${d===t?"today":""} ${fut?"fut":""}" ${n?`data-act="hist-open" data-id="${esc(m[d][0].id)}"`:"disabled"} aria-label="${esc(fmtDate(d))}${n?": trained":""}"><i></i></button>`; }).join("");
+}
+function daysCard(){
+  const t=todayISO(), m=trainedDays(), st=dayStatus(), w0=weekStart(t), w1=isoAdd(w0,-7);
+  return `<section class="card dayscard ${st.tone}"><div class="spread"><h3>Your days</h3><button class="link small" data-act="go-cal">Calendar</button></div>
+    <p class="dline">${esc(st.line)}</p>
+    <div class="dgrid"><span></span>${["M","T","W","T","F","S","S"].map(x=>`<span class="dh">${x}</span>`).join("")}
+      <span class="dl">Last wk</span>${dotRow(w1,m,t)}<span class="dl">This wk</span>${dotRow(w0,m,t)}</div>
+    <p class="small muted" style="margin:8px 0 0">${esc(st.wkLine)}</p></section>`;
+}
+function calendarCard(){
+  const t=todayISO(), m=trainedDays(), goal=S.settings?.weekGoal||3, w0=weekStart(t);
+  const rows=Array.from({length:8},(_,k)=>{ const s=isoAdd(w0,-7*(7-k)), n=Array.from({length:7},(_,i)=>(m[isoAdd(s,i)]||[]).length?1:0).reduce((a,b)=>a+b,0);
+    const lab=new Date(s+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
+    return `<span class="dl">${esc(lab)}</span>${dotRow(s,m,t)}<span class="wn ${n>=goal?"hit":""}">${n}</span>`; }).join("");
+  /* how far apart: gaps between workout days in the last 8 weeks */
+  const ds=Object.keys(m).filter(d=>d>=isoAdd(w0,-49)).sort(), gaps=ds.slice(1).map((d,i)=>daysBetween(ds[i],d));
+  const avg=gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:null, longest=gaps.length?Math.max(...gaps):null, b2b=gaps.filter(g=>g===1).length;
+  let streak=0; for(let k=1;k<=52;k++){ const s=isoAdd(w0,-7*k), n=Object.keys(m).filter(d=>d>=s&&d<isoAdd(s,7)).length; if(n>=goal) streak++; else break; }
+  if(Object.keys(m).filter(d=>d>=w0).length>=goal) streak++;
+  return `<section class="card calcard"><div class="spread"><h3>Your calendar</h3><span class="small muted">last 8 weeks</span></div>
+    <div class="dgrid cal"><span></span>${["M","T","W","T","F","S","S"].map(x=>`<span class="dh">${x}</span>`).join("")}<span class="dh">#</span>${rows}</div>
+    ${ds.length>1?`<div class="calstats"><div><b class="num">${avg.toFixed(1)}</b><span>days apart on average</span></div><div><b class="num">${longest}</b><span>longest gap (days)</span></div><div><b class="num">${b2b}</b><span>back-to-back days</span></div></div>`:""}
+    <p class="small muted" style="margin:8px 0 0">${streak?`${streak} ${streak===1?"week":"weeks"} in a row at ${goal}+ workouts. `:""}About 2 days apart is the sweet spot: muscles recover in 48 hours or so. Tap a dot to open that workout.</p>
+    <div class="seg goalseg" role="group" aria-label="Weekly goal">${[2,3,4].map(g=>`<button class="${g===goal?"on":""}" data-act="week-goal" data-v="${g}">${g} a week</button>`).join("")}</div></section>`;
+}

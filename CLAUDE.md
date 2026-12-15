@@ -197,3 +197,9 @@ two photos side by side, press-and-hold to swap, or overlaid with a fade slider 
 v3.14.1: no plan trim takes an exercise below 2 sets. Recovery/overwork cuts (`planAdjust`) only touch lifts with 3+ sets; "brutal" and low-readiness trims (`learnAdjust`) land on the last two lifts with 3+ sets (`trimTail`) and name them. Back-to-back days used to leave finishers at 1 set.
 
 v3.14.2: an update that arrives mid-workout sets `window.crUpdate`; discarding the workout or starting a new one reloads into the new version first.
+
+v3.15.0: days view. Home has "Your days" (`daysCard` in smart.js): last week and this week as Mon–Sun dots, one line
+about the gap since the last workout (`dayStatus`: done today / in a row / 2 days off / 3+ days = sun-coloured nudge),
+and "N of goal this week". Progress → Overview "Your calendar" (`calendarCard`) replaces the 8-week bars: 8 weeks of dots
+with a count per week (mint when the goal is hit), average days apart, longest gap, back-to-back days, weeks-in-a-row
+streak, and a 2 / 3 / 4 a week goal switch (`settings.weekGoal`, default 3). Tapping a dot opens that workout.

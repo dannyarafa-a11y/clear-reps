@@ -818,6 +818,7 @@ function viewToday(){
     <div class="tile mint"><b class="tl">${usingCustom()?"Your rotation":"Round "+r.round}</b><div class="rdots">${roundDots(r)}</div><span>${r.idx?`${r.idx} down, ${r.len-r.idx} to go.`:"A fresh round."} No deadline.${(()=>{ const n=doneWorkouts().filter(x=>daysBetween(x.date,todayISO())<7).length; return n?` <b>${n} ${n===1?"workout":"workouts"} this week</b>, your own included.`:""; })()}</span></div>
     ${winTile}
   </div>
+  ${daysCard()}
   ${soreCard()}
   ${S.active&&S.paused?"":ownCard(can)}
   <button class="health setup" data-act="tab" data-v="learn"><span><b>Your body · last 7 days</b><br><span class="small muted">${esc((()=>{ const ins=bodyInsight(muscleStatus({noActive:true})); return ins.needs.length?"Could use more: "+mNames(ins.needs.slice(0,3)):ins.rec.length?"Recovering: "+mNames(ins.rec.slice(0,3)):"See what's been worked"; })())}</span></span><span class="go">See →</span></button>
@@ -1516,7 +1517,7 @@ function viewProgress(){
   const tabs=[["overview","Overview"],["lifts","Lifts"],["body","Health"],["log","Log"]], tab=tabs.some(([k])=>k===S.progTab)?S.progTab:"overview";
   const page={
     overview:()=>`${progressTiles()}
-  <section class="card"><div class="spread"><h3>Last 8 weeks</h3><span class="small muted">workouts / week</span></div>${weekStrip()}</section>
+  ${calendarCard()}
   ${planCard()}`,
     lifts:()=>`  <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
     ${logged.length?strengthChart(S.chartEx):`<p class="small muted">After your first couple of workouts, a line shows each lift going up.</p>`}</section>
@@ -1793,6 +1794,8 @@ document.addEventListener("click",async ev=>{
     if(f==="w"){ const tot=document.getElementById(`tot-${s.k}`); if(tot) tot.innerHTML=totLine(v); else if(perHand(e)) updateLogger(); }
     saveActiveSoon();
   }
+  else if(a==="go-cal"){ go(()=>{ S.progTab="overview"; S.view="progress"; try{localStorage.setItem("cr_prog","overview");localStorage.setItem("cr_view","progress");}catch(e){} }); }
+  else if(a==="week-goal"){ S.settings={...(S.settings||{}),weekGoal:+b.dataset.v}; saveSettings({weekGoal:+b.dataset.v}); render(); }
   else if(a==="hold-start") holdStart(b.dataset.k);
   else if(a==="hold-stop") holdStop();
   else if(a==="undo"){ const s=S.active.sets.find(x=>x.k===b.dataset.k); s.done=false; s.feel=null; S.hint=""; stopRest(); updateLogger(); saveActiveSoon(); }
