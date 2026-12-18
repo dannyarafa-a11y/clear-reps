@@ -218,3 +218,5 @@ Not for My own / built workouts (`isFreeDay`).
 v3.17.0: "Last time" on the exercise screen is a button (`lastTimeLine`) that opens `exHistSheet`: the strength chart for that exercise plus every session's sets (`exHistRows`, last 10). If the plan swapped it in (upgrade or kept swap), the replaced exercise's chart and log show under it.
 
 v3.18.0: hold timer cues (`holdTick`, `holdSay` via speechSynthesis + buzz, label flash). Timed: "Get ready", "Go", "Halfway" (20s+), "15 seconds left" (40s+), 5 to 1, "Done". New open timer (`holdStart(k,true)`, `S.hold.open`): counts up, calls every 10 s, Stop logs the time (auto-stops at 10 min). Voice can be muted (`settings.holdVoice`).
+
+v3.19.0: workouts 1 and 3 (no hip hinge) end with `backext`, 2 sets, so the lower back gets direct work every session; 2 and 4 already have the RDL.

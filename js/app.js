@@ -337,14 +337,16 @@ function zoomClose(){ const z=$("#zoom"); z.hidden=true; z.innerHTML=""; }
    (settings.block); nothing changes unless he says yes. */
 const FB_WARM=["Leg swings, 10 each leg (front-back and side to side)","Bodyweight squats × 10","Glute bridges × 10","Arm circles, 10 each way","Band pull-aparts × 15"];
 const FB_COOL=["Standing quad stretch","Seated hamstring stretch","Doorway chest stretch","Child's pose with side reach (lats)","Cross-body shoulder stretch"];
+/* Workouts 1 and 3 have no hip hinge, so they end with back extensions: direct lower-back work every session
+   (workouts 2 and 4 get it from the Romanian deadlift). Dec 2026. */
 const BLOCKS=[
- {"1":["legpress","dbbench","cablerow","legcurl","lateral","pushdown"],
+ {"1":["legpress","dbbench","cablerow","legcurl","lateral","pushdown","backext"],
   "2":["rdl","shpress","pulldown","lunge","curl","cablecrunch","calf"],
-  "3":["legpress","dbbench","cablerow","legcurl","lateral","pushdown"],
+  "3":["legpress","dbbench","cablerow","legcurl","lateral","pushdown","backext"],
   "4":["rdl","shpress","pulldown","lunge","curl","cablecrunch","calf"]},
- {"1":["legpress","incline","cablerow","legcurl","lateral","ohext"],
+ {"1":["legpress","incline","cablerow","legcurl","lateral","ohext","backext"],
   "2":["rdl","shpress","pulldown","lunge","hammer","cablecrunch","calf"],
-  "3":["legpress","incline","cablerow","legcurl","lateral","ohext"],
+  "3":["legpress","incline","cablerow","legcurl","lateral","ohext","backext"],
   "4":["rdl","shpress","pulldown","lunge","hammer","cablecrunch","calf"]}
 ];
 /* Positions that are done as a pair in the full-body workouts: the push with the pull (1,2) and the two
