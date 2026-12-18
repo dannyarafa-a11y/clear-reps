@@ -1822,7 +1822,8 @@ document.addEventListener("click",async ev=>{
   }
   else if(a==="go-cal"){ go(()=>{ S.progTab="overview"; S.view="progress"; try{localStorage.setItem("cr_prog","overview");localStorage.setItem("cr_view","progress");}catch(e){} }); }
   else if(a==="week-goal"){ S.settings={...(S.settings||{}),weekGoal:+b.dataset.v}; saveSettings({weekGoal:+b.dataset.v}); render(); }
-  else if(a==="hold-start") holdStart(b.dataset.k);
+  else if(a==="hold-start") holdStart(b.dataset.k,!!b.dataset.open);
+  else if(a==="hold-voice"){ const on=!holdVoiceOn(); S.settings={...(S.settings||{}),holdVoice:on}; saveSettings({holdVoice:on}); updateLogger(); if(on) holdSay("Voice cues on"); }
   else if(a==="hold-stop") holdStop();
   else if(a==="undo"){ const s=S.active.sets.find(x=>x.k===b.dataset.k); s.done=false; s.feel=null; S.hint=""; stopRest(); updateLogger(); saveActiveSoon(); }
   else if(a==="log"){

@@ -148,31 +148,50 @@ function adjustLines(list){
 /* ---------- hold timer (plank, side plank, wall sit…) ----------
    "Start" gives a 3-second get-ready, then counts down the target. Stopping early logs what he held.
    Per-side holds run one side, then offer the other. Then he taps how it felt, like any set. */
+/* spoken cues for holds (iOS speaks once the first line is started by a tap, which holdStart is).
+   settings.holdVoice (default on) mutes them; the screen label and a buzz still show each cue. */
+const holdVoiceOn=()=>S.settings?.holdVoice!==false;
+function holdSay(t){ try{ navigator.vibrate&&navigator.vibrate(60); }catch(e){}
+  if(!holdVoiceOn()||!window.speechSynthesis) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.rate=1.05; u.lang="en-US"; speechSynthesis.speak(u); }catch(e){} }
 function holdBox(cur,e){
   const h=S.hold?.k===cur.k?S.hold:null, two=!!e.per, side=h?.side||1;
-  if(h&&h.run) return `<div class="holdbox run" id="hold-${cur.k}"><div class="hold-ring"><b class="num hold-t">${holdLeft(h)}</b><span class="hold-l">${h.ready>Date.now()?"Get ready":two?(side===1?"First side":"Second side"):"Hold"}</span></div>
-    <button class="btn block" data-act="hold-stop">Stop · log what I held</button></div>`;
-  const label=h?.side===2?`▶ Other side · ${h.target}s`:h?.msg?`↻ Redo the hold · ${h.target}s`:`▶ Start ${cur.r}s hold${two?" · first side":""}`;
-  return `<div class="holdbox" id="hold-${cur.k}">${h?.msg?`<p class="small center">${esc(h.msg)}</p>`:""}<button class="btn primary block" data-act="hold-start" data-k="${cur.k}">${label}</button></div>`;
+  const voice=`<button class="link small hold-voice" data-act="hold-voice">${holdVoiceOn()?"🔈 Voice cues on":"🔇 Voice cues off"}</button>`;
+  if(h&&h.run) return `<div class="holdbox run" id="hold-${cur.k}"><div class="hold-ring ${h.open?"open":""}"><b class="num hold-t">${holdLeft(h)}</b><span class="hold-l">${h.ready>Date.now()?"Get ready":h.open?"Counting up":two?(side===1?"First side":"Second side"):"Hold"}</span></div>
+    <button class="btn block" data-act="hold-stop">${h.open?"Stop · log my time":"Stop · log what I held"}</button>${voice}</div>`;
+  const label=h?.side===2?`▶ Other side · ${h.target}s`:h?.msg?`↻ Redo · ${h.target}s`:`▶ Start ${cur.r}s${two?" · first side":""}`;
+  return `<div class="holdbox" id="hold-${cur.k}">${h?.msg?`<p class="small center">${esc(h.msg)}</p>`:""}<button class="btn primary block" data-act="hold-start" data-k="${cur.k}">${label}</button>
+    ${h?.side===2?"":`<button class="btn block" data-act="hold-start" data-k="${cur.k}" data-open="1">⏱ Open timer · count up</button>`}
+    <p class="tiny muted center" style="margin:0">Timed: a call at halfway, at 15 seconds left on longer holds, then 5 to 1. Open: a call every 10 seconds.</p>${voice}</div>`;
 }
-function holdLeft(h){ const now=Date.now(); if(h.ready>now) return Math.ceil((h.ready-now)/1000); return Math.max(0,Math.ceil((h.end-now)/1000)); }
-function holdStart(k){
-  const s=S.active.sets.find(x=>x.k===k); if(!s) return; const e=EX[s.ex], sec=S.hold?.k===k&&S.hold.target?S.hold.target:snapR(e,+s.r||e.r[0]);
-  s.r=sec; stopRest(); requestWake?.();
-  const side=S.hold?.k===k&&S.hold.side===2?2:1, ready=Date.now()+3000;
-  S.hold={k,side,run:true,ready,end:ready+sec*1000,total:sec,beeped:false};
+function holdLeft(h){ const now=Date.now(); if(h.ready>now) return Math.ceil((h.ready-now)/1000); if(h.open) return Math.floor((now-h.ready)/1000); return Math.max(0,Math.ceil((h.end-now)/1000)); }
+function holdStart(k,open){
+  const s=S.active.sets.find(x=>x.k===k); if(!s) return; const e=EX[s.ex], sec=S.hold?.k===k&&S.hold.target&&!open?S.hold.target:snapR(e,+s.r||e.r[0]);
+  if(!open) s.r=sec; stopRest(); requestWake?.();
+  const side=!open&&S.hold?.k===k&&S.hold.side===2?2:1, ready=Date.now()+3000;
+  S.hold={k,side,run:true,ready,end:open?Infinity:ready+sec*1000,total:sec,open:!!open,cues:{}};
+  holdSay("Get ready");
   clearInterval(S.holdT); S.holdT=setInterval(holdTick,200); updateLogger();
 }
 function holdTick(){
   const h=S.hold; if(!h||!h.run){ clearInterval(S.holdT); return; }
   const el=document.querySelector(`#hold-${h.k} .hold-t`), lb=document.querySelector(`#hold-${h.k} .hold-l`), now=Date.now();
-  if(!h.go&&h.ready<=now){ h.go=true; try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} }
+  if(!h.go&&h.ready<=now){ h.go=true; holdSay("Go"); }
   if(el) el.textContent=holdLeft(h);
-  if(lb&&h.go){ const e=EX[S.active.sets.find(x=>x.k===h.k)?.ex]; lb.textContent=e?.per?(h.side===1?"First side":"Second side"):"Hold"; }
+  const cue=(key,said,shown)=>{ if(h.cues[key]) return; h.cues[key]=1; holdSay(said); if(lb&&shown){ lb.textContent=shown; h.labelUntil=now+2500; } };
+  if(h.go){
+    const el2=(now-h.ready)/1000;
+    if(h.open){ const m=Math.floor(el2/10)*10; if(m>=10) cue("m"+m,`${m}`,`${m} seconds`); if(el2>600){ holdStop(); return; } }
+    else { const left=Math.ceil((h.end-now)/1000);
+      if(h.total>=20&&el2>=h.total/2) cue("half","Halfway","Halfway");
+      if(h.total>=40&&left<=15&&left>5) cue("15","15 seconds left","15 seconds left");
+      if(left<=5&&left>=1) cue("c"+left,`${left}`,null); }
+    if(lb&&!(h.labelUntil>now)){ const e=EX[S.active.sets.find(x=>x.k===h.k)?.ex]; lb.textContent=h.open?"Counting up":e?.per?(h.side===1?"First side":"Second side"):"Hold"; }
+  }
   if(h.end<=now) holdDone();
 }
 function holdDone(){
-  const h=S.hold; clearInterval(S.holdT); chime();
+  const h=S.hold; clearInterval(S.holdT); chime(); holdSay("Done");
   const s=S.active.sets.find(x=>x.k===h.k), e=EX[s.ex];
   if(e.per&&h.side===1){ S.hold={k:h.k,side:2,run:false,target:h.total,msg:`${h.total}s done. Switch sides.`}; }
   else S.hold={k:h.k,run:false,target:h.total,msg:`${h.total}s held. Now tap how it felt.`};
@@ -184,8 +203,8 @@ function holdStop(quiet){
   if(quiet||!h.run){ S.hold=null; return; }
   const s=S.active.sets.find(x=>x.k===h.k), held=h.go?Math.max(1,Math.floor((Date.now()-h.ready)/1000)):0;
   if(!h.go){ S.hold=null; updateLogger(); return; }
-  s.r=Math.min(+s.r||held,held);
-  S.hold={k:h.k,run:false,target:h.total,msg:`Held ${s.r}s. Tap how it felt to log it.`};
+  s.r=h.open?held:Math.min(+s.r||held,held); if(h.open) holdSay("Stopped");
+  S.hold={k:h.k,run:false,target:h.open?held:h.total,msg:`Held ${s.r}s. Tap how it felt to log it.`};
   updateLogger(); saveActiveSoon();
 }
 
