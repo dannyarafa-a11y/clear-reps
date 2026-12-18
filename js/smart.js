@@ -211,7 +211,26 @@ function lastTimeLine(id){
   const e=EX[id], last=lastSetsFor(id,S.active?.id); if(!last) return "";
   const u=e.timed?"s":"";
   const sets=last.sets.map(s=>`${e.inc===0?"":fmtKg(s.w)+"×"}${s.r}${u}`).join(" · ");
-  return `<p class="lasttime"><span>Last time · ${esc(fmtDate(last.date))}</span><b class="num">${esc(sets)}${e.inc===0?"":" kg"}</b></p>`;
+  return `<button class="lasttime" data-act="ex-hist" data-ex="${esc(id)}" aria-label="See your progress on ${esc(e.n)}"><span>Last time · ${esc(fmtDate(last.date))}</span><b class="num">${esc(sets)}${e.inc===0?"":" kg"} <span class="lt-go">📈</span></b></button>`;
+}
+/* tap "Last time" → this exercise over time: the trend line and every session's sets.
+   If the plan swapped this one in (an upgrade or his own swap), the one it replaced is shown under it. */
+function exHistRows(id){
+  const e=EX[id], rows=[];
+  for(const w of doneWorkouts()){ const s=(w.sets||[]).filter(x=>x.ex===id&&x.done); if(!s.length) continue;
+    const u=e.timed?"s":"", sets=s.map(x=>`${e.inc===0?"":fmtKg(x.w)+"×"}${x.r}${u}`).join(" · ");
+    rows.push(`<li><span class="muted">${esc(fmtDate(w.date))}</span><b class="num">${esc(sets)}${e.inc===0?"":" kg"}</b></li>`); if(rows.length>=10) break; }
+  return rows.join("");
+}
+function exHistSheet(id){
+  const e=EX[id]; if(!e) return;
+  const orig=S.active?.swaps?.[id], o=orig&&EX[orig]&&orig!==id?EX[orig]:null;
+  const n=doneWorkouts().filter(w=>(w.sets||[]).some(x=>x.ex===id&&x.done)).length;
+  openSheet(`<div class="stack-l"><div><div class="eyebrow">Your progress</div><h2>${esc(e.n)}</h2><p class="small muted" style="margin:4px 0 0">${n} ${n===1?"session":"sessions"} logged. ${e.inc===0?"The line is your best set each time.":"The line is your estimated max each time, so heavier weight and more reps both push it up."}</p></div>
+    <section class="card chart">${strengthChart(id)}</section>
+    <section class="card"><h3>Each time</h3><ul class="exhist">${exHistRows(id)||`<li class="muted">Nothing logged yet.</li>`}</ul></section>
+    ${o&&doneWorkouts().some(w=>(w.sets||[]).some(x=>x.ex===orig&&x.done))?`<section class="card chart"><h3>Before: ${esc(o.n)}</h3><p class="small muted" style="margin:0 0 6px">The exercise this one replaced in your plan.</p>${strengthChart(orig)}<ul class="exhist">${exHistRows(orig)}</ul></section>`:""}
+    <button class="btn block" data-act="close-sheet">Back to the workout</button></div>`);
 }
 
 /* ---------- debriefs ---------- */

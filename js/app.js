@@ -1786,6 +1786,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="where"){ const v=b.dataset.v; if((S.settings?.where||"gym")===v) return; S.settings={...(S.settings||{}),where:v}; render(); writeSettings(); toast(v==="home"?"At home: no-equipment versions":"At the gym"); }
   else if(a==="swap-open"){ swapSheet(+b.dataset.i); }
   else if(a==="swap-to"){ replaceEx(+b.dataset.i,b.dataset.to); }
+  else if(a==="ex-hist"){ exHistSheet(b.dataset.ex); }
   else if(a==="swap-keep"){ S.swapKeep=!S.swapKeep; b.classList.toggle("on",S.swapKeep); }
   else if(a==="plan-keep"){ const ps={...planSwaps(),[b.dataset.root]:b.dataset.to}; S.settings={...(S.settings||{}),planSwaps:ps}; saveSettings({planSwaps:ps}); if(b.dataset.i!=null&&S.active) replaceEx(+b.dataset.i,b.dataset.to); else render(); toast(`${EX[b.dataset.to].n} is in your plan from now on`); }
   else if(a==="plan-unkeep"){ const ps={...planSwaps()}; delete ps[b.dataset.root]; S.settings={...(S.settings||{}),planSwaps:ps}; saveSettings({planSwaps:ps}); render(); toast(`Back to ${EX[b.dataset.root].n} from next time`); }

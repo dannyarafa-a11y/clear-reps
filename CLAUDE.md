@@ -214,3 +214,5 @@ workouts too" (`S.swapKeep`), and a swap made in a plan workout offers "Keep it 
 `settings.planSwaps` {planId: exerciseId} (an id mapped to itself keeps the original and turns its upgrade off).
 `resolveDay` returns `upgraded` and `kept`; sessions save them. Settings lists the plan swaps with a reset.
 Not for My own / built workouts (`isFreeDay`).
+
+v3.17.0: "Last time" on the exercise screen is a button (`lastTimeLine`) that opens `exHistSheet`: the strength chart for that exercise plus every session's sets (`exHistRows`, last 10). If the plan swapped it in (upgrade or kept swap), the replaced exercise's chart and log show under it.
