@@ -205,3 +205,12 @@ with a count per week (mint when the goal is hit), average days apart, longest g
 streak, and a 2 / 3 / 4 a week goal switch (`settings.weekGoal`, default 3). Tapping a dot opens that workout.
 
 v3.15.1: weeks start on Sunday everywhere (`weekStart`): Your days, calendar, weekly goal, monthly report weeks, and the "Nth workout this week" counts (which used to be a rolling 7 days).
+
+v3.16.0: exercise upgrades and kept swaps. `UPGRADES` (app.js, by `resolveDay`): when his gym has it, the plan uses a
+better version: curl → plate-loaded preacher curl, pushdown → overhead triceps extension (Maeda 2023), cable crunch → ab
+crunch machine (he couldn't check form without a mirror), cable row → chest-supported row. Shown as "better version of X"
+with the reason (`swapNote`), with "use X today" / "always use X". Kept swaps: the swap sheet has "Use it in future
+workouts too" (`S.swapKeep`), and a swap made in a plan workout offers "Keep it in my plan"; saved in
+`settings.planSwaps` {planId: exerciseId} (an id mapped to itself keeps the original and turns its upgrade off).
+`resolveDay` returns `upgraded` and `kept`; sessions save them. Settings lists the plan swaps with a reset.
+Not for My own / built workouts (`isFreeDay`).

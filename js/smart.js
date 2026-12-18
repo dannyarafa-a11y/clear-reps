@@ -273,6 +273,8 @@ function postBrief(w){
 }
 
 /* ---------- swap ---------- */
+/* a workout outside the plan (My own, or one he built) has nothing to keep a swap in */
+const isFreeDay=w=>!w||w.dayId==="free"||String(w.dayId||"").startsWith("u_")||!DAYS.some(d=>d.id===w.dayId);
 function swapOptions(id){
   const e=EX[id], g=availSet(), list=S.active?sessionDay(S.active).ex:[];
   const prim=e.m[0], out=[];
@@ -282,12 +284,14 @@ function swapOptions(id){
 }
 function swapSheet(i){
   const w=S.active, day=sessionDay(w), id=day.ex[i], e=EX[id]; if(!e) return;
+  S.swapKeep=false;
   const opts=swapOptions(id), orig=w.swaps?.[id];
   const rows=opts.map(k=>{ const x=EX[k], ok=exOK(k);
     return `<button class="swaprow" data-act="swap-to" data-i="${i}" data-to="${esc(k)}">${x.lib&&x.lc!=null?`<img src="${photoSrc(x.lib,0)}" alt="" loading="lazy" onerror="phErr(this)">`:`<span class="swfig">${bodyFig(exLevels(k),{cls:"mini"})}</span>`}
       <span class="tt"><b>${esc(x.n)}</b><small>${esc(x.m.map(m=>MUSCLES[m]?.n).join(", "))}${x.eq?" · "+esc(x.eq):""}${ok?"":" · not in My gym"}</small></span><span class="chev">›</span></button>`; }).join("");
   openSheet(`<div class="stack-l"><div><div class="eyebrow">Swap</div><h2>Instead of ${esc(e.n)}</h2><p class="small muted">Same main muscle${e.m[0]?" ("+esc(MUSCLES[e.m[0]]?.n||"")+")":""}. Logged sets stay in your history and you can swap back any time.</p></div>
     ${orig&&EX[orig]?`<button class="btn block" data-act="swap-to" data-i="${i}" data-to="${esc(orig)}">↺ Swap back to ${esc(EX[orig].n)}</button>`:""}
+    ${isFreeDay(w)?"":`<button class="tick toggle ${S.swapKeep?"on":""}" data-act="swap-keep"><span class="box"></span><span class="tt"><span>Use it in future workouts too</span><small>Your plan uses the new one from now on. Undo any time in Settings.</small></span></button>`}
     ${e.swap&&!/^ask|easier|both legs|hands on|bend your/i.test(e.swap)&&!opts.some(k=>EX[k].n.toLowerCase()===e.swap.toLowerCase())?`<p class="tiny muted">Suggested: ${esc(e.swap)}</p>`:""}
     <div class="swaplist">${rows||`<p class="small muted">No close match saved. Search the library instead.</p>`}</div>
     <button class="btn block" data-act="swap-lib" data-i="${i}">Search the library</button>
@@ -304,6 +308,9 @@ function replaceEx(i,to){
   w.sets.push(...plannedSets(to,Math.max(1,n)));
   w.swaps=w.swaps||{}; w.userSwaps=w.userSwaps||{};
   const root=w.swaps[from]||from; delete w.swaps[from]; delete w.userSwaps[from];
+  /* "use it in future workouts too": remember it for the plan (swapping back to the plan's own exercise keeps that, so an upgrade stays off) */
+  if(S.swapKeep&&!isFreeDay(w)){ const ps={...(S.settings?.planSwaps||{}),[root]:to}; S.settings={...(S.settings||{}),planSwaps:ps}; saveSettings({planSwaps:ps}); }
+  S.swapKeep=false;
   if(to!==root){ w.swaps[to]=root; w.userSwaps[to]=true; }
   w.missing=(w.missing||[]).filter(x=>x!==from);
   w.groups=(w.groups||[]).map(g=>g.map(x=>x===from?to:x));

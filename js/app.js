@@ -446,16 +446,31 @@ const exOK = (id,g=availSet()) => { const e=EX[id]; return !e || (e.needs||[]).e
 const libOK = (x,g=availSet()) => libNeeds(x.eq).every(n=>hasNeed(n,g));
 const missingGear = (id,g=availSet()) => (EX[id]?.needs||[]).filter(n=>!hasNeed(n,g)).map(n=>n.split("|").map(k=>eqName(k).toLowerCase()).join(" or "));
 /* swap anything the gym can't do for its first alternative that fits; ex[i] always replaces day.ex[i] */
+/* Better versions of plan exercises, used whenever his gym has what they need (Dec 2026). Each keeps the
+   same job in the plan; the reason shows on the exercise. A swap he keeps (settings.planSwaps) always wins. */
+const UPGRADES={
+  curl:["m_preacher","The pad stops you swinging, and the bottom of each rep, where the biceps is stretched, is where it grows most."],
+  pushdown:["ohext","With your arms overhead the biggest part of the triceps gets stretched. A 2023 study found about 40% more growth than pushdowns."],
+  cablecrunch:["m_abcrunch","The machine guides the path, so the form takes care of itself. No mirror needed."],
+  cablerow:["m_csrow","Your chest stays on the pad, so there's no rocking and your lower back is out of it. The back does the work."]
+};
+const planSwaps=()=>S.settings?.planSwaps||{};
 function resolveDay(day){
-  const g=availSet(), ex=[], swaps={}, missing=[];
-  (day.ex||[]).forEach(id=>{
+  const g=availSet(), ex=[], swaps={}, missing=[], upgraded={}, kept={};
+  /* the plan's own id → a swap he kept, else an upgrade his gym has, else itself */
+  const mapped=(day.ex||[]).map(id=>{ if(day.custom||day.home) return id;
+    const ps=planSwaps()[id]; if(ps&&EX[ps]&&exOK(ps,g)&&!(day.ex||[]).includes(ps)){ if(ps!==id) kept[ps]=id; return ps; }
+    const u=UPGRADES[id]; if(!ps&&u&&EX[u[0]]&&exOK(u[0],g)&&!(day.ex||[]).includes(u[0])){ upgraded[u[0]]=id; return u[0]; }
+    return id; });
+  mapped.forEach(id=>{
     if(exOK(id,g)){ ex.push(id); return; }
     const alt=(EX[id]?.alts||[]).find(a=>EX[a]&&exOK(a,g)&&!ex.includes(a)&&!day.ex.includes(a));
     if(alt){ ex.push(alt); swaps[alt]=id; } else { ex.push(id); missing.push(id); }
   });
+  Object.entries({...upgraded,...kept}).forEach(([to,from])=>{ if(ex.includes(to)) swaps[to]=from; });
   const wild=(!day.custom&&!day.home&&splitKind()!=="abc"&&(day.ex||[]).length)?pickWild(ex):null;
   if(wild) ex.push(wild);
-  return {ex,swaps,missing,wild};
+  return {ex,swaps,missing,wild,upgraded,kept};
 }
 function canSave(){ if(S.dbState==="on"&&S.canWrite) return true; toast("Still loading. One second."); return false; }
 async function writeSettings(){
@@ -829,7 +844,7 @@ function viewToday(){
 function dayCard(d,ph,can,nid){
   const res=resolveDay(d);
   const rows=res.ex.map((id,i)=>{ const e=EX[id], orig=d.ex[i];
-    const tag=res.swaps[id]?`<em class="swp">instead of ${esc(EX[orig].n)}</em>`:res.missing.includes(id)?`<em class="swp miss">Needs ${esc(missingGear(id).join(", "))}</em>`:id===res.wild?`<em class="swp">wild card · changes every workout</em>`:"";
+    const tag=res.upgraded?.[id]?`<em class="swp up">better version of ${esc(EX[orig].n)}</em>`:res.kept?.[id]?`<em class="swp">your pick, instead of ${esc(EX[orig].n)}</em>`:res.swaps[id]?`<em class="swp">instead of ${esc(EX[orig].n)}</em>`:res.missing.includes(id)?`<em class="swp miss">Needs ${esc(missingGear(id).join(", "))}</em>`:id===res.wild?`<em class="swp">wild card · changes every workout</em>`:"";
     return `<button data-act="ex-info" data-ex="${esc(id)}"><span class="exn">${esc(e.n)}${tag}</span><span>${setsFor(d,orig,ph)} sets of ${e.r[0]}–${e.r[1]}${e.timed?"s":""}</span></button>`; }).join("");
   const primary=d.id===nid?"primary":"";
   const acts=d.custom
@@ -937,6 +952,7 @@ function settingsSheet(){
     <section class="card"><h3>Program</h3><p class="small muted" style="margin:0 0 10px">${splitKind()==="abc"?"3 workouts, each on two or three muscle groups.":"4 full-body workouts, each with a leg lift, a push and a pull."} Your history and progress carry over either way.</p>
       <div class="seg" role="group" aria-label="Which program"><button class="${splitKind()==="full4"?"on":""}" data-act="split" data-v="full4" aria-pressed="${splitKind()==="full4"}">4 full body</button><button class="${splitKind()==="abc"?"on":""}" data-act="split" data-v="abc" aria-pressed="${splitKind()==="abc"}">3-day split</button></div></section>
     <section class="card"><button class="tick toggle ${watchRemind()?"on":""}" data-act="watch-remind"><span class="box"></span><span class="tt"><span>Watch reminder</span><small>A reminder to start a strength workout on your watch when you begin, and to stop it at the end, so your heart rate is recorded.</small></span></button></section>
+    ${Object.keys(planSwaps()).length?`<section class="card"><h3>Your plan swaps</h3><ul class="small" style="margin:0 0 10px;padding-left:18px">${Object.entries(planSwaps()).filter(([a,b])=>EX[a]&&EX[b]).map(([a,b])=>`<li>${a===b?`${esc(EX[a].n)} (kept instead of the upgrade)`:`${esc(EX[b].n)} instead of ${esc(EX[a].n)}`}</li>`).join("")}</ul><button class="btn block" data-act="plan-swaps-reset">Reset to the plan</button></section>`:""}
     ${Object.keys(S.settings?.stretchPref||{}).length?`<section class="card"><h3>Stretch choices</h3><p class="small muted" style="margin:0 0 10px">${Object.keys(S.settings.stretchPref).length} stretch${Object.keys(S.settings.stretchPref).length===1?"":"es"} swapped for ones you prefer.</p><button class="btn block" data-act="st-prefs-reset">Reset to the defaults</button></section>`:""}
     <button class="btn block" data-act="gym" data-from="settings">My gym · equipment</button>
     <button class="btn block" data-act="settings-sync">Backup &amp; sync</button>
@@ -1197,7 +1213,12 @@ function reEase(id){
   delete w.unEased[id];
 }
 function swapNote(w,id,idx){
-  const orig=w.swaps?.[id];
+  const orig=w.swaps?.[id], ps=planSwaps();
+  const keepBtn=(root)=>ps[root]===id?`<span class="muted"> In your plan from now on.</span> <button class="link inl" data-act="plan-unkeep" data-root="${esc(root)}">Undo</button>`
+    :` <button class="link inl" data-act="plan-keep" data-root="${esc(root)}" data-to="${esc(id)}">Keep it in my plan</button>`;
+  if(orig&&EX[orig]&&w.upgraded?.[id]&&!w.userSwaps?.[id]) return `<p class="swapnote up"><b>★</b><span><b>Better version of ${esc(EX[orig].n)}.</b> ${esc(UPGRADES[orig]?.[1]||"")} <button class="link inl" data-act="swap-to" data-i="${idx}" data-to="${esc(orig)}">Use ${esc(EX[orig].n.toLowerCase())} today</button> · <button class="link inl" data-act="plan-keep" data-root="${esc(orig)}" data-to="${esc(orig)}" data-i="${idx}">Always use ${esc(EX[orig].n.toLowerCase())}</button></span></p>`;
+  if(orig&&EX[orig]&&w.kept?.[id]&&!w.userSwaps?.[id]) return `<p class="swapnote"><b>⇄</b><span>Your pick, instead of ${esc(EX[orig].n)}. <button class="link inl" data-act="plan-unkeep" data-root="${esc(orig)}">Go back to ${esc(EX[orig].n.toLowerCase())} next time</button></span></p>`;
+  if(orig&&EX[orig]&&w.userSwaps?.[id]&&!isFreeDay(w)) return `<p class="swapnote"><b>⇄</b><span>You swapped this in for ${esc(EX[orig].n)}.${keepBtn(orig)} <button class="link inl" data-act="swap-to" data-i="${idx}" data-to="${esc(orig)}">Swap back</button></span></p>`;
   if(orig&&EX[orig]&&w.userSwaps?.[id]) return `<p class="swapnote"><b>⇄</b><span>You swapped this in for ${esc(EX[orig].n)}. <button class="link inl" data-act="swap-to" data-i="${idx}" data-to="${esc(orig)}">Swap back</button></span></p>`;
   if(orig&&EX[orig]){ const mg=missingGear(orig); return `<p class="swapnote"><b>↻</b><span>Swapped from ${esc(EX[orig].n)}. ${mg.length?`Your gym has no ${esc(mg.join(" or "))}.`:"Picked to fit your gym."}</span></p>`; }
   if((w.missing||[]).includes(id)){ const mg=missingGear(id); return `<p class="swapnote miss"><b>!</b><span>${mg.length?`Needs ${esc(mg.join(", "))}, which isn't ticked in My gym.`:"Your gym may not have what this needs."} Skip ahead if you can't do it.</span></p>`; }
@@ -1765,6 +1786,10 @@ document.addEventListener("click",async ev=>{
   else if(a==="where"){ const v=b.dataset.v; if((S.settings?.where||"gym")===v) return; S.settings={...(S.settings||{}),where:v}; render(); writeSettings(); toast(v==="home"?"At home: no-equipment versions":"At the gym"); }
   else if(a==="swap-open"){ swapSheet(+b.dataset.i); }
   else if(a==="swap-to"){ replaceEx(+b.dataset.i,b.dataset.to); }
+  else if(a==="swap-keep"){ S.swapKeep=!S.swapKeep; b.classList.toggle("on",S.swapKeep); }
+  else if(a==="plan-keep"){ const ps={...planSwaps(),[b.dataset.root]:b.dataset.to}; S.settings={...(S.settings||{}),planSwaps:ps}; saveSettings({planSwaps:ps}); if(b.dataset.i!=null&&S.active) replaceEx(+b.dataset.i,b.dataset.to); else render(); toast(`${EX[b.dataset.to].n} is in your plan from now on`); }
+  else if(a==="plan-unkeep"){ const ps={...planSwaps()}; delete ps[b.dataset.root]; S.settings={...(S.settings||{}),planSwaps:ps}; saveSettings({planSwaps:ps}); render(); toast(`Back to ${EX[b.dataset.root].n} from next time`); }
+  else if(a==="plan-swaps-reset"){ S.settings={...(S.settings||{}),planSwaps:{}}; saveSettings({planSwaps:{}}); closeSheet(); toast("Your plan is back to the defaults"); }
   else if(a==="swap-lib"){ S.replaceIdx=+b.dataset.i; libSheet({mode:"pick"}); }
   else if(a==="close-sheet"){ S.edit=null; closeSheet(); }
   else if(a==="m-learn"){ muscleSheet(b.dataset.m); }
@@ -2271,7 +2296,7 @@ async function startSession(dayId){
   const eased={};
   res.ex.forEach((id,i)=>{ const full=setsFor(day,day.ex[i],ph), less=Math.max(0,full-lrn.sets[id]), lighter=sets.some(x=>x.ex===id&&x.ow!=null);
     if(less||lighter) eased[id]={sets:less,why:[...(lrn.why[id]||[]),...adjust.filter(a=>a.ex===id&&a.to<a.from).map(a=>a.why)]}; });
-  S.active={id:uid(),status:"active",where:atHome()?"home":"gym",dayId,dayName:day.name,week:wk,n:wk,date:todayISO(),startedAt:new Date().toISOString(),exList:res.ex,swaps:res.swaps,missing:res.missing,adjust,learn,eased,sets,warm:{},cool:{},...(res.wild?{wild:res.wild}:{})};
+  S.active={id:uid(),status:"active",where:atHome()?"home":"gym",dayId,dayName:day.name,week:wk,n:wk,date:todayISO(),startedAt:new Date().toISOString(),exList:res.ex,swaps:res.swaps,upgraded:res.upgraded,kept:res.kept,missing:res.missing,adjust,learn,eased,sets,warm:{},cool:{},...(res.wild?{wild:res.wild}:{})};
   { const g=planPairs(day,res.ex).filter(p=>p.every(id=>sets.some(x=>x.ex===id))); if(g.length) S.active.groups=g; }
   S.step=0; S.exIdx=0; S.hint=""; S.paused=false; S.view="today"; render(); window.scrollTo(0,0);
   await saveActive();
