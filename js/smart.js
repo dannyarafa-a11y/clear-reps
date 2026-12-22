@@ -229,8 +229,9 @@ function plannedSets(id,n,wf){
 function lastTimeLine(id){
   const e=EX[id], last=lastSetsFor(id,S.active?.id); if(!last) return "";
   const u=e.timed?"s":"";
-  const sets=last.sets.map(s=>`${e.inc===0?"":fmtKg(s.w)+"×"}${s.r}${u}`).join(" · ");
-  return `<button class="lasttime" data-act="ex-hist" data-ex="${esc(id)}" aria-label="See your progress on ${esc(e.n)}"><span>Last time · ${esc(fmtDate(last.date))}</span><b class="num">${esc(sets)}${e.inc===0?"":" kg"} <span class="lt-go">📈</span></b></button>`;
+  const same=e.inc!==0&&last.sets.every(s=>+s.w===+last.sets[0].w);
+  const sets=same?`${fmtKg(last.sets[0].w)} kg × ${last.sets.map(s=>s.r+u).join(", ")}`:last.sets.map(s=>`${e.inc===0?"":fmtKg(s.w)+"×"}${s.r}${u}`).join(" · ")+(e.inc===0?"":" kg");
+  return `<button class="lasttime" data-act="ex-hist" data-ex="${esc(id)}" aria-label="See your progress on ${esc(e.n)}"><span>Last time</span><b class="num">${esc(sets)} <span class="lt-go">›</span></b></button>`;
 }
 /* tap "Last time" → this exercise over time: the trend line and every session's sets.
    If the plan swapped this one in (an upgrade or his own swap), the one it replaced is shown under it. */
@@ -271,7 +272,7 @@ function preBrief(w,day){
   if(ups.length) items.push(`<li><b>Weight goes up:</b> ${esc(ups.map(id=>`${EX[id].n} (${targetFor(id).short.split(" · ")[0]})`).join(", "))}. <span class="muted">Every set hit the top of the range last time.</span></li>`);
   if(free&&!(w.plan||[]).length&&ins.needs.length) items.push(`<li><b>Good picks today:</b> ${esc(mNames(ins.needs.slice(0,3)))}. <span class="muted">Least work in the last 7 days. Worth telling your trainer.</span></li>`);
   if(free&&ins.rec.length) items.push(`<li><b>Go easier on:</b> ${esc(mNames(ins.rec.slice(0,3)))}. <span class="muted">Trained in the last day.</span></li>`);
-  return `<details class="brief" ${S.briefShut?"":"open"}><summary><span class="eyebrow">Before you start</span><b>Today's plan, explained</b><span class="chev">›</span></summary>
+  return `<details class="brief" ${anyEase||(w.learn||[]).length?"open":""}><summary><span class="eyebrow">${anyEase||(w.learn||[]).length?"Changed today":"Before you start"}</span><b>Today's plan, explained</b><span class="chev">›</span></summary>
     <ul>${items.join("")}</ul>
     <div class="brief-map">${bodyFig(free?ownLevels(w):plannedLevels(w),{cls:"mini"})}<div><p class="small" style="margin:0 0 4px"><b>What today works</b></p><p class="tiny muted" style="margin:0">${free?"Your plan for now. Fills in as you add exercises.":"Darker means more sets."}</p></div></div></details>`;
 }
@@ -279,7 +280,7 @@ function preBrief(w,day){
 function postBrief(w){
   const done=(w.sets||[]).filter(s=>s.done), ids=[...new Set(done.map(s=>s.ex))].filter(id=>EX[id]);
   if(!ids.length) return "";
-  const rows=ids.map(id=>{
+  const steady=[], rows=ids.map(id=>{
     const e=EX[id], ss=done.filter(s=>s.ex===id), last=lastSetsFor(id,w.id), u=e.timed?"s":"", bw=e.inc===0;
     const best=ss.reduce((a,s)=>e1rm(+s.w||0,+s.r||0)>e1rm(+a.w||0,+a.r||0)?s:a,ss[0]);
     const topW=Math.max(...ss.map(s=>+s.w||0)), topR=Math.max(...ss.map(s=>+s.r||0));
@@ -301,11 +302,15 @@ function postBrief(w){
     else if(tough) next=`Next time: stay at ${fmtKg(topW)} kg. Some sets fell short of ${e.r[0]} reps, so build reps first.`;
     else next=`Next time: ${fmtKg(topW)} kg again, one more rep per set. Weight goes up once every set hits ${e.r[1]}.`;
     const arrow={up:"↑",down:"↓",same:"=",new:"★"}[tag];
+    /* steady = same weight, no slip, and the plan is simply "one more rep": said once for all of them, below */
+    const oldW=last?Math.max(...last.sets.map(s=>+s.w||0)):null;
+    if(last&&tag!=="down"&&(bw?!allTop:topW===oldW&&!allTop&&!easy&&!tough)){ steady.push(`<li class="pb-s"><span class="pb-t t-${tag}">${arrow}</span><span><b>${esc(e.n)}</b> <span class="muted">${esc(now)}</span></span></li>`); return ""; }
     return `<li><div class="pb-h"><b>${esc(e.n)}</b><span class="pb-t t-${tag}">${arrow}</span></div><span>${esc(now)}</span><span class="muted">${esc(next)}</span></li>`;
   }).join("");
   const st=muscleStatus(), ins=bodyInsight(st);
   return `<section class="card brief post"><div class="eyebrow">Debrief</div><h3>What happened, and what's next</h3>
-    <ul class="pblist">${rows}</ul>
+    ${rows?`<ul class="pblist">${rows}</ul>`:""}
+    ${steady.length?`<details class="acc" ${rows?"":"open"}><summary>${rows?`${steady.length} more on track`:"All on track"}</summary><p class="small">Same weight next time. Try for one more on each set; the weight goes up once every set reaches the top of its range.</p><ul class="pblist">${steady.join("")}</ul></details>`:""}
     <div class="brief-map">${bodyFig(statusLevels(st),{cls:"mini"})}<div><p class="small muted" style="margin:0 0 6px">Your muscles over the last 7 days, including today</p>${insightLines(ins)}</div></div>
     <p class="tiny muted">Your next workout eases off anything that is still recovering or overworked. It never piles extra sets on.</p></section>`;
 }
@@ -479,11 +484,11 @@ function ownCard(can){
   const sel=new Set(S.ownGroups||S.settings?.ownGroups||[]), rc=recovery().mus;
   const tiredG=new Set(OWN_GROUPS.filter(([g,ms])=>ms.filter(m=>!["lower_back","calves","rear_delts"].includes(m)||ms.length===1).some(m=>rc[m]?.f>=REC_ON)).map(([g])=>g));
   const freshG=OWN_GROUPS.map(([g])=>g).filter(g=>!tiredG.has(g));
-  return `<section class="card owncard"><div class="eyebrow">Or</div><h3>My own workout</h3>
+  return `<details class="card owncard homefold" data-keep="own" ${S.folds?.own?"open":""}><summary><span class="tt"><b>My own workout</b><small class="muted">${sel.size?esc([...sel].join(" + ")):"Pick exercises as you go"}</small></span><span class="chev">›</span></summary>
     <p class="small muted" style="margin:0">Start empty and add each exercise as you do it. What are you planning to train?</p>
     <div class="mchips">${OWN_GROUPS.map(([g,ms])=>`<button class="mchip ${sel.has(g)?"on":""} ${tiredG.has(g)?"tired":""}" data-act="own-g" data-g="${g}" aria-pressed="${sel.has(g)}">${g}</button>`).join("")}</div>
     ${tiredG.size?`<p class="tiny muted" style="margin:0"><b class="tired-dot"></b> Still recovering: ${esc([...tiredG].join(", "))}. ${freshG.length?`Fresh today: ${esc(freshG.join(", "))}.`:""}</p>`:""}
-    <button class="btn block ${sel.size?"primary":""}" data-act="own-start" ${can?"":"disabled"}>${sel.size?`Start · ${[...sel].join(" + ")}`:"Start without a plan"}</button></section>`;
+    <button class="btn block ${sel.size?"primary":""}" data-act="own-start" ${can?"":"disabled"}>${sel.size?`Start · ${[...sel].join(" + ")}`:"Start without a plan"}</button></details>`;
 }
 
 /* ---------- inside one workout: same blue → green → red scale, judged per session ----------
@@ -632,7 +637,9 @@ const applyWf=(id,w,f)=>{ if(!(f<1)||!(+w>0)) return w; const st=wStep(id); retu
 
 /* ---------- the plan, in plain words (Progress) ----------
    Where he is in the cycle, what he's building towards, and what the app is changing next time and why. */
-function planCard(){
+/* planCard(true) returns just the goals, for Progress → Lifts */
+const goalsCard = () => planCard(true);
+function planCard(goalsOnly){
   const n=currentWeek(), ph=phaseFor(n), rows=[];
   let where, bar=0, next;
   if(ph.key==="ease"){ where=`Workout ${n+1} of 4 easing in`; bar=n/4; next="Then building: 3 sets on the main lifts, sets end 1–3 reps from failure, weights climb."; }
@@ -647,7 +654,8 @@ function planCard(){
     const left=ph.key==="build"?14-((n-4)%16):ph.key==="ease"?18-n:16;
     const steps=Math.max(1,Math.min(3,Math.floor(left/(cnt[id]>=4?6:10)))); /* each lift comes round about every other workout; weight steps up about every third time */
     const goal=e.inc===0?`${e.timed?snapR(e,Math.max(+top.r,e.r[1])+5*steps):Math.max(+top.r,e.r[1])+2*steps}${e.timed?"s":" reps"}`:`${fmtKg(+(+(+top.w)+steps*wStep(id)).toFixed(2))} kg × ${e.r[1]}`;
-    return `<li><span class="tt"><b>${esc(e.n)}</b><small class="muted">Now ${esc(now)} · next ${esc(t.short)}</small></span><span class="goal">${esc(goal)}</span></li>`; }).filter(Boolean).join("");
+    return `<li><span class="tt"><b>${esc(e.n)}</b><small class="muted">Now ${esc(now)}</small></span><span class="goal">${esc(goal)}</span></li>`; }).filter(Boolean).join("");
+  if(goalsOnly) return goals?`<section class="card plancard"><h3>Goals for this block</h3><p class="small muted" style="margin:0 0 8px">Where each lift is heading by the end of this stretch of workouts.</p><ul class="goals">${goals}</ul></section>`:"";
   /* next workout's changes */
   const changes=[];
   { try{ const day=nextDay(), res=resolveDay(day), adj=planAdjust(day,res,ph), adjBy=Object.fromEntries(adj.map(a=>[a.ex,a.to]));
@@ -660,7 +668,7 @@ function planCard(){
   return `<section class="card plancard"><div class="eyebrow">Your plan</div><h3>${esc(where)}</h3>
     <div class="pbar"><i style="width:${Math.round(bar*100)}%"></i></div>
     <p class="small muted" style="margin:6px 0 0">${esc(next)}</p>
-    ${goals?`<h4>Goals for this block</h4><ul class="goals">${goals}</ul>`:""}
+    ${goals?`<button class="link" data-act="prog-tab" data-v="lifts" style="padding-left:0">See your goals in Lifts</button>`:""}
     <details class="acc"><summary>Recovery: ${tired.length?`${tired.length} ${tired.length===1?"muscle":"muscles"} still tired`:"everything is fresh"}</summary>
     ${tired.length?`<ul class="recov">${tired.slice(0,5).map(([m,r])=>`<li><i style="width:${Math.round(r.f*100)}%"></i><span>${esc(recWhy(m,r))}</span></li>`).join("")}</ul>`:`<p class="small muted" style="margin:0">Everything is fresh.</p>`}
     ${pace.length?(()=>{ const sl=pace.filter(([,v])=>v.k==="slow").map(([m])=>m), fa=pace.filter(([,v])=>v.k==="fast").map(([m])=>m);

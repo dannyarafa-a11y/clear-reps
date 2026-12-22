@@ -20,12 +20,17 @@ const Store = (() => {
         if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "key" });
         if (!d.objectStoreNames.contains("blobs")) d.createObjectStore("blobs", { keyPath: "id" });
       };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
+      /* iOS can drop the connection while the app sleeps: forget it, so the next call opens a new one */
+      r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); };
+      r.onerror = () => { dbp = null; rej(r.error); };
     });
     return dbp;
   }
   const tx = async (names, mode, fn) => {
+    try { return await txOnce(names, mode, fn); }
+    catch (e) { if (!/InvalidState|Unknown|Abort/.test(e?.name || "")) throw e; dbp = null; return txOnce(names, mode, fn); }
+  };
+  const txOnce = async (names, mode, fn) => {
     const d = await open();
     return new Promise((res, rej) => {
       const t = d.transaction(names, mode), stores = [].concat(names).map(n => t.objectStore(n));
@@ -162,14 +167,19 @@ const Store = (() => {
       /* push */
       const keys = await tx("outbox", "readonly", s => req(s.getAllKeys()));
       for (const key of keys) {
+        let sent = null;
         if (String(key).startsWith("blob:")) {
           const id = key.slice(5), r = await tx("blobs", "readonly", s => req(s.get(id)));
           if (r?.blob) { const { error } = await sb.storage.from("photos").upload(uid + "/" + id, r.blob, { upsert: true, contentType: r.type || "image/jpeg" }); if (error) throw error; }
         } else {
-          const row = await tx("docs", "readonly", s => req(s.get(key)));
+          sent = await tx("docs", "readonly", s => req(s.get(key)));
+          const row = sent;
           if (row) { const { error } = await sb.from("documents").upsert({ user_id: uid, coll: row.coll, id: row.id, data: row.data, deleted: row.deleted, updated_at: row.updated_at }, { onConflict: "user_id,coll,id" }); if (error) throw error; }
         }
-        await tx("outbox", "readwrite", s => { s.delete(key); });
+        /* changed again while it was uploading (last set, then Save): leave it queued so the newer version goes up too */
+        let newer = false;
+        await tx(["docs", "outbox"], "readwrite", (d, o) => { const g = d.get(key); g.onsuccess = () => { newer = !!(sent && g.result && g.result.updated_at !== sent.updated_at); if (!newer) o.delete(key); }; });
+        if (newer) { pushAgain = true; continue; }
         state.pending = Math.max(0, state.pending - 1); emit("sync");
       }
       /* pull */
@@ -180,7 +190,10 @@ const Store = (() => {
       for (const r of data || []) {
         const local = await tx("docs", "readonly", s => req(s.get(r.coll + "/" + r.id)));
         const queued = await tx("outbox", "readonly", s => req(s.get(r.coll + "/" + r.id)));
-        if (!queued && (!local || r.updated_at > local.updated_at)) {
+        /* a finished workout stays finished: send ours back up instead of taking an in-progress copy */
+        if (r.coll === "workouts" && !r.deleted && r.data?.status === "active" && local && !local.deleted && local.data?.status === "done") {
+          if (!queued) { local.updated_at = new Date().toISOString(); await tx(["docs", "outbox"], "readwrite", (d, o) => { d.put(local); o.put({ key: local.key }); }); state.pending++; pushAgain = true; }
+        } else if (!queued && (!local || r.updated_at > local.updated_at)) {
           await tx("docs", "readwrite", s => { s.put({ key: r.coll + "/" + r.id, coll: r.coll, id: r.id, data: r.data || {}, deleted: !!r.deleted, updated_at: r.updated_at }); });
           touched.add(r.coll);
         }

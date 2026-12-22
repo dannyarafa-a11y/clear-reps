@@ -723,6 +723,7 @@ function render(){
   const v=inSession()?viewSession:{today:viewToday,learn:viewLearn,progress:viewProgress,coach:viewCoach}[S.view];
   $("#app").innerHTML=v();
   $("#app").classList.toggle("session",inSession());
+  if(S.active&&S.dbState==="on"){ try{ localStorage.setItem("cr_pos",JSON.stringify({id:S.active.id,step:S.step,ex:S.exIdx})); }catch(e){} }
   if(S.view==="coach"){ const c=$("#chatEnd"); c&&c.scrollIntoView({block:"end"}); }
   hydratePhotos();
 }
@@ -799,6 +800,7 @@ function refreshCard(){
 }
 function helloLine(r){
   if(S.active&&S.paused) return "Pick up where you left off.";
+  if(doneWorkouts()[0]?.date===todayISO()) return "Done for today. Nice.";
   if(!doneWorkouts().length) return "Let's ease back in.";
   if(returnState()) return "Good to see you back.";
   if(r.idx===0&&r.total>0) return "Round done. Fresh start.";
@@ -813,7 +815,7 @@ function viewToday(){
   const can=S.dbState==="on"&&S.canWrite;
   const date=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"});
   const name=S.settings?.name||"Danny";
-  const resume=S.active&&S.paused?`<button class="resume" data-act="resume"><span><b>Workout in progress</b><br><span class="muted">${esc(wLabel(S.active))} · ${(S.active.sets||[]).filter(s=>s.done).length} sets logged</span></span><span class="go">Resume →</span></button><button class="link center" data-act="cancel-session">Discard workout</button>`:"";
+  const resume=S.active&&S.paused?`<button class="resume" data-act="resume"><span><b>Workout in progress</b><br><span class="muted">${esc(wLabel(S.active))} · ${(S.active.sets||[]).filter(s=>s.done).length} sets logged</span></span><span class="go">Resume →</span></button><div class="row center">${(S.active.sets||[]).some(s=>s.done)?`<button class="btn" data-act="finish">Finish and save</button>`:""}<button class="link" data-act="cancel-session">Discard workout</button></div>`:"";
   const nDone=doneWorkouts().length;
   const winTile=highlightTile()||(nDone?`<div class="tile pink"><b class="tl">You keep showing up</b><b class="tn num">${nDone}</b><span>${nDone===1?"workout":"workouts"} done so far</span></div>`
     :`<div class="tile pink"><b class="tl">Start here</b><b class="tn">Day one</b><span>The first workout finds your weights.</span></div>`);
@@ -822,7 +824,6 @@ function viewToday(){
   <header class="top"><div class="spread"><div class="muted small">${esc(date)}</div><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="seg where" role="group" aria-label="Where are you training?"><button class="${atHome()?"":"on"}" data-act="where" data-v="gym" aria-pressed="${!atHome()}">Gym</button><button class="${atHome()?"on":""}" data-act="where" data-v="home" aria-pressed="${atHome()}">Home</button></div><button class="pill quiet" data-act="settings" aria-label="Settings">${GEAR_I}</button></div></div>
     <h1 class="hello">Hey ${esc(name)}.<br>${esc(helloLine(r))}</h1></header>
   ${resume}
-  ${refreshCard()}
   <section class="hero">
     <div class="hero-top"><div><div class="eyebrow">${esc(dayTag(day))}${day.home?" · at home":""}</div><h2 class="big">${esc(day.custom?day.name:"Full body")}</h2><div class="hero-sub">${res.ex.length} ${res.ex.length===1?"move":"moves"} · about ${mins} minutes</div></div></div>
     <p class="hero-list">${esc(movesLine(day,res.ex))}</p>
@@ -831,6 +832,7 @@ function viewToday(){
     <div class="hero-meta">${notes}</div>
     <button class="link" data-act="pick-day">See the exercises or pick another workout</button>
   </section>
+  ${refreshCard()}
   <div class="tiles">
     <div class="tile mint"><b class="tl">${usingCustom()?"Your rotation":"Round "+r.round}</b><div class="rdots">${roundDots(r)}</div><span>${r.idx?`${r.idx} down, ${r.len-r.idx} to go.`:"A fresh round."} No deadline.${(()=>{ const n=doneWorkouts().filter(x=>x.date>=weekStart(todayISO())).length; return n?` <b>${n} ${n===1?"workout":"workouts"} this week</b>, your own included.`:""; })()}</span></div>
     ${winTile}
@@ -838,10 +840,11 @@ function viewToday(){
   ${daysCard()}
   ${soreCard()}
   ${S.active&&S.paused?"":ownCard(can)}
-  <button class="health setup" data-act="tab" data-v="learn"><span><b>Your body · last 7 days</b><br><span class="small muted">${esc((()=>{ const ins=bodyInsight(muscleStatus({noActive:true})); return ins.needs.length?"Could use more: "+mNames(ins.needs.slice(0,3)):ins.rec.length?"Recovering: "+mNames(ins.rec.slice(0,3)):"See what's been worked"; })())}</span></span><span class="go">See →</span></button>
   ${healthStrip()}
   ${Store.state.configured&&!Store.session?`<button class="health setup" data-act="go-signin"><span><b>Back up your log</b><br><span class="small muted">Sign in once so nothing is lost and Apple Health shows up.</span></span><span class="go">Sign in →</span></button>`:""}
-  <section class="tip"><div class="eyebrow">Right now: ${esc(ph.name.toLowerCase())}</div><p>${esc(ph.note)}</p></section>`;
+  <details class="card homefold" data-keep="body" ${S.folds?.body?"open":""}><summary><span class="tt"><b>Your body and your plan</b><small class="muted">Last 7 days, and where you are now</small></span><span class="chev">›</span></summary>
+  <button class="health setup" data-act="tab" data-v="learn"><span><b>Your body · last 7 days</b><br><span class="small muted">${esc((()=>{ const ins=bodyInsight(muscleStatus({noActive:true})); return ins.needs.length?"Could use more: "+mNames(ins.needs.slice(0,3)):ins.rec.length?"Recovering: "+mNames(ins.rec.slice(0,3)):"See what's been worked"; })())}</span></span><span class="go">See →</span></button>
+  <section class="tip"><div class="eyebrow">Right now: ${esc(ph.name.toLowerCase())}</div><p>${esc(ph.note)}</p></section></details>`;
 }
 function dayCard(d,ph,can,nid){
   const res=resolveDay(d);
@@ -852,9 +855,8 @@ function dayCard(d,ph,can,nid){
   const acts=d.custom
     ?`<div class="dayacts"><button class="btn ${primary}" data-act="start" data-day="${esc(d.id)}" ${can&&d.ex.length?"":"disabled"}>Start</button><button class="pill" data-act="cd-edit" data-id="${esc(d.id)}">Edit</button><button class="pill quiet" data-act="cd-del" data-id="${esc(d.id)}">Delete</button></div>`
     :`<button class="btn ${primary} block" data-act="start" data-day="${d.id}" ${can?"":"disabled"}>Start</button>`;
-  return `<div class="daypick"><div class="daypick-fig">${bodyFig(dayLevels({ex:res.ex}),{cls:"mini"})}</div><div class="daypick-main">
-      <div class="eyebrow">${esc(dayTag(d))}</div><h3>${esc(d.name)}</h3>
-      <div class="exlist">${rows||`<p class="small muted">No exercises yet.</p>`}</div>${acts}</div></div>`;
+  return `<details class="daypick" ${d.id===nid?"open":""}><summary><span class="daypick-fig">${bodyFig(dayLevels({ex:res.ex}),{cls:"mini"})}</span><span class="tt"><span class="eyebrow">${esc(dayTag(d))}${d.id===nid?" · next":""}</span><b>${esc(d.name)}</b><small class="muted">${res.ex.length} ${res.ex.length===1?"move":"moves"}${res.ex.length?` · ${esc(res.ex.slice(0,2).map((id,i)=>i?lc1(EX[id].n):EX[id].n).join(", "))}…`:""}</small></span><span class="chev">›</span></summary>
+      <div class="daypick-main"><div class="exlist">${rows||`<p class="small muted">No exercises yet.</p>`}</div>${acts}</div></details>`;
 }
 function pickDaySheet(){
   const ph=phaseFor(currentWeek()), can=S.dbState==="on"&&S.canWrite&&!S.active, nid=nextDay().id, cds=customDays(), uc=usingCustom();
@@ -1054,19 +1056,18 @@ function stretchMap(w,picks){
 }
 function stretchView(day){
   const w=S.active, picks=coolDownFor(w), o=w.cool||{};
-  const rows=picks.length?picks.map((p,i)=>`<section class="stcard ${o[p.id]?"on":""}"><div class="sthead"><span class="stn num">${i+1}</span><div class="tt"><b>${esc(p.n)}</b><small>Stretches ${esc(p.mus.map(m=>MUSCLES[m]?.n).join(", ").toLowerCase())}${p.per?" · "+p.per:""} · hold 30–45s</small></div></div>
+  const firstOpen=picks.find(p=>!o[p.id])?.id;
+  const rows=picks.length?picks.map((p,i)=>`<details class="stcard ${o[p.id]?"on":""}" name="stretch" data-st="${esc(p.id)}" ${p.id===firstOpen?"open":""}><summary class="sthead"><span class="stn num">${o[p.id]?"✓":i+1}</span><div class="tt"><b>${esc(p.n)}</b><small>${esc(p.mus.map((m,k)=>k?MUSCLES[m]?.n.toLowerCase():MUSCLES[m]?.n).join(", "))}${p.per?" · "+p.per:""}</small></div><span class="chev">›</span></summary>
       ${photosHTML(p.id,1)}
-      <div class="stmap">${bodyFig(Object.fromEntries(p.mus.map(m=>[m,1])))}</div>
       ${STRETCH_HOW[p.id]?`<ol class="steps">${STRETCH_HOW[p.id].map(h=>`<li>${esc(h)}</li>`).join("")}</ol>`:""}
-      <p class="small muted" style="margin:0"><b>You should feel it in:</b> ${esc(p.mus.map(m=>MUSCLES[m]?.n).join(", ").toLowerCase())}. A gentle pull, never pain. Breathe out and sink a little deeper each breath.</p>
-      <a class="pill vid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.n+" how to")}" target="_blank" rel="noopener">▶ Watch a video</a>
-      <button class="pill" data-act="st-swap-open" data-from="${esc(p.from||p.id)}" data-cur="${esc(p.id)}">⇄ Swap${p.from?" · your pick":""}</button>
-      <div class="row"><button class="btn" data-act="hold" data-n="${esc(p.n)}">⏱ Hold 40s</button><button class="tick ${o[p.id]?"on":""}" data-act="cool" data-k="${esc(p.id)}"><span class="box"></span><span>${o[p.id]?"Done":"Mark done"}</span></button></div></section>`).join("")
+      <div class="stfeel">${bodyFig(Object.fromEntries(p.mus.map(m=>[m,1])),{cls:"mini"})}<p class="small muted" style="margin:0"><b>You should feel it in:</b> ${esc(p.mus.map(m=>MUSCLES[m]?.n).join(", ").toLowerCase())}. A gentle pull, never pain. Breathe out and sink a little deeper.</p></div>
+      <div class="row"><button class="btn" data-act="hold" data-n="${esc(p.n)}">⏱ Hold 40s</button><button class="tick ${o[p.id]?"on":""}" data-act="cool" data-k="${esc(p.id)}"><span class="box"></span><span>${o[p.id]?"Done":"Mark done"}</span></button></div>
+      <div class="row"><a class="pill vid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.n+" how to")}" target="_blank" rel="noopener">▶ Video</a><button class="pill" data-act="st-swap-open" data-from="${esc(p.from||p.id)}" data-cur="${esc(p.id)}">⇄ Swap${p.from?" · your pick":""}</button></div></details>`).join("")
     :day.cool.map((t,i)=>`<div class="tickrow"><button class="tick ${o[i]?"on":""}" data-act="cool" data-k="${i}"><span class="box"></span><span>${esc(t)}</span></button><button class="pill" data-act="hold" data-n="${esc(t)}">40s</button></div>`).join("");
   return `<section class="stage"><div class="eyebrow">Last step</div><h1 class="title">Stretch</h1><p class="muted">${picks.length?"Picked for the muscles you trained today.":"A few gentle stretches."} Hold each 30–45 seconds. Gentle, never painful.</p></section>
     ${picks.length?stretchMap(w,picks):""}
     ${picks.length?`<div class="stlist">${rows}</div><p class="tiny muted center">Tap a photo to see it bigger</p>`:`<div class="ticks">${rows}</div>`}
-    <div class="dock"><button class="btn primary xl block" data-act="step" data-i="3">Finish workout</button></div>`;
+    <div class="dock"><button class="btn primary xl block" data-act="step" data-i="3">Next: save workout</button></div>`;
 }
 /* live muscle map: shade by sets logged per muscle; planned-but-not-done shows in grey */
 function sessionLevels(w){
@@ -1102,11 +1103,11 @@ function finishView(day){
   return `<section class="cele">${confetti()}<div class="eyebrow">${pi>=0&&!day.custom?`Workout ${pi+1} of ${list.length} done`:w.dayId==="free"?"Your own workout, done":"Workout done"}${lastOfRound?" · round finished":""}</div>
       <h1 class="title">${esc(head)}</h1><p>${esc(sub)}</p>
       <div class="cele-stats"><div><b class="num">${mins}</b><span>${mins===1?"minute":"minutes"}</span></div><div><b class="num">${done.length}</b><span>${done.length===1?"set":"sets"}</span></div><div><b class="num">${new Set(done.map(s=>s.ex)).size}</b><span>${new Set(done.map(s=>s.ex)).size===1?"move":"moves"}</span></div></div></section>
+    <section class="card"><h3>How was it overall?</h3><p class="small muted" style="margin:0">Your next workouts adjust to this.</p>
+      <div class="feel overall">${[[4,"Easy"],[7,"Just right"],[9,"Brutal"]].map(([v,l])=>`<button class="${w.rpe===v?"on":""}" data-act="rpe" data-v="${v}"><b>${l}</b></button>`).join("")}</div></section>
     ${(()=>{ const h=sessionHR(w,Date.now()); return h?`<div class="hrline"><span class="heart">♥</span><span>Heart rate <b class="num">avg ${h.avg}</b> <span class="muted">·</span> <b class="num">peak ${h.max}</b> <span class="muted small">bpm</span></span></div>`:""; })()}
     <div class="figcard"><h3>What you trained today</h3>${bodyFig(sessionGrad(w))}${sessionKey()}${sessionLine(w)}</div>
     ${postBrief(w)}
-    <section class="card"><h3>How was it overall?</h3>
-      <div class="feel overall">${[[4,"Easy"],[7,"Just right"],[9,"Brutal"]].map(([v,l])=>`<button class="${w.rpe===v?"on":""}" data-act="rpe" data-v="${v}"><b>${l}</b></button>`).join("")}</div></section>
     <details class="card"><summary>Add watch data or a note</summary>
       <div class="stack-l" style="margin-top:12px"><div class="grid2"><label class="f" for="f-hr">Avg heart rate<input id="f-hr" inputmode="numeric" value="${esc(w.avgHr??"")}" data-act="field" data-k="avgHr" placeholder="bpm"></label>
       <label class="f" for="f-kcal">Calories<input id="f-kcal" inputmode="numeric" value="${esc(w.kcal??"")}" data-act="field" data-k="kcal" placeholder="kcal"></label></div>
@@ -1129,7 +1130,7 @@ const fmtKg = v => (+v).toFixed(1).replace(/\.0$/,"");
 /* weights he has used for this exercise recently, most recent first */
 function recentWeights(id){
   const out=[]; for(const w of doneWorkouts()){ (w.sets||[]).forEach(s=>{ if(s.ex===id&&s.done&&+s.w>0&&!out.includes(+s.w)) out.push(+s.w); }); if(out.length>=4) break; }
-  return out.slice(0,4).sort((a,b)=>a-b);
+  return out.slice(0,3).sort((a,b)=>a-b);
 }
 /* only the part that changes when a set is logged: re-rendered in place, so photos and scroll stay put */
 function loggerHTML(day,idx){
@@ -1140,9 +1141,9 @@ function loggerHTML(day,idx){
   const grp=groupOf(id), mates=grp?grp.filter(x=>x!==id).map(x=>EX[x]?.n).filter(Boolean):[];
   const qw=bw?[]:recentWeights(id);
   const logger=cur?`<section class="logger">
-      <div class="spread"><div class="setlabel">Set ${ci+1} <span class="muted">of ${sets.length}</span></div><div class="setpips">${pips}</div></div>
+      <div class="spread"><div class="setlabel">Set ${ci+1} <span class="muted">of ${sets.length}${w.eased?.[id]?.sets&&!w.unEased?.[id]?` · usually ${sets.length+w.eased[id].sets}`:""}</span></div><div class="setpips">${pips}</div></div>
       ${sets.length>1&&ci===sets.length-1&&!S.hint&&phaseFor(w.n??currentWeek()).key==="build"?`<div class="hint">Last set. Push this one as far as good form allows.</div>`:""}
-      ${mates.length?`<div class="hint grp">Superset with ${esc(mates.join(" + "))} · no rest in between</div>`:""}
+      ${mates.length&&!/^Superset/.test(S.hint||"")?`<div class="hint grp">⇄ Pair with ${esc(mates.join(" + "))}, no rest between</div>`:""}
       ${S.hint?`<div class="hint">${esc(S.hint)}</div>`:""}
       <div class="steppers ${bw?"one":""}">
         ${bw?"":stepper(cur,"w",ph?"kg each hand":"kg")}
@@ -1152,7 +1153,7 @@ function loggerHTML(day,idx){
       ${ph?`<p class="tiny muted center" id="tot-${cur.k}" style="margin-top:-6px">${totLine(cur.w)}</p>`:""}
       ${qw.length?`<div class="row center quickw">${qw.map(v=>`<button class="pill ${+cur.w===v?"on":""}" data-act="setw" data-k="${cur.k}" data-v="${v}">${fmtKg(v)} kg</button>`).join("")}<button class="pill quiet" data-act="wstep" data-ex="${id}" aria-label="Change weight step">± ${wStep(id)}</button></div>`
         :bw?"":`<div class="row center"><button class="pill quiet" data-act="wstep" data-ex="${id}">Steps of ${wStep(id)} kg · change</button></div>`}
-      <div class="q">Done the set? Tap how it felt to log it.</div>
+      <div class="q">Done? Tap how it felt.</div>
       <div class="feel">${FEEL.map(f=>`<button data-act="log" data-k="${cur.k}" data-feel="${f.k}" class="f-${f.k}"><b>${f.n}</b><span>${esc(feelDesc(e,f))}</span></button>`).join("")}</div>
       <div class="row center"><button class="link" data-act="add-set" data-ex="${id}">+ Add a set</button>${sets.length>1?`<button class="link" data-act="del-set" data-ex="${id}">Remove a set</button>`:""}</div>
     </section>`
@@ -1162,20 +1163,21 @@ function loggerHTML(day,idx){
   const logged=sets.filter(s=>s.done).map(s=>`<button class="pill" data-act="undo" data-k="${s.k}" title="Tap to undo"><span class="num">${bw?"":fmtKg(s.w)+" kg × "}${s.r}${e.timed?"s":""}</span><span class="dotf f-${s.feel}"></span></button>`).join("");
   return `${logger}${logged?`<div class="logged"><span class="small muted">Logged · tap one to undo</span>${logged}</div>`:""}`;
 }
+/* after a logged set, make sure Easy / Good / Tough for the next one are on screen, whatever the phone size */
+function showFeel(){ setTimeout(()=>{ const f=$("#logwrap .feel")||$("#logwrap .logger.done"); if(!f||!inSession()||S.step!==1) return; const over=f.getBoundingClientRect().bottom-(innerHeight-24); if(over>0) window.scrollBy({top:over,behavior:"smooth"}); },120); }
 function updateLogger(){
   const day=sessionDay(S.active), idx=Math.min(S.exIdx,day.ex.length-1), el=$("#logwrap");
-  if(el&&idx>=0) el.innerHTML=loggerHTML(day,idx); else render();
+  if(el&&idx>=0){ el.innerHTML=loggerHTML(day,idx); const at=$("#aimtext"); if(at) at.hidden=S.active.sets.some(x=>x.ex===day.ex[idx]&&x.done); } else render();
 }
 function liftView(day,idx){
   const w=S.active, id=day.ex[idx], e=EX[id], t=targetFor(id), free=w.dayId==="free";
   const isLast=idx===day.ex.length-1, firstTime=!lastSetsFor(id,w.id);
   const open=S.howOpen[id]??firstTime;
-  return `<section class="exhead"><div class="eyebrow">Move ${idx+1} of ${day.ex.length}${e.eq?` · ${esc(e.eq)}`:""}</div><h1 class="title">${esc(e.n)}</h1>
+  return `<section class="exhead"><div class="exrow"><div class="eyebrow">Move ${idx+1} of ${day.ex.length}${e.eq?` · ${esc(e.eq)}`:""}</div><button class="pill" data-act="swap-open" data-i="${idx}">⇄ Swap</button></div><h1 class="title">${esc(e.n)}</h1>
       <div class="target"><span class="tl">Today</span><b>${esc(t.short)}</b>${t.up?`<span class="up">↑ level up</span>`:""}</div>
-      <p class="muted small">${esc(t.text)}</p>
+      <p class="muted small" id="aimtext" ${w.sets.some(x=>x.ex===id&&x.done)?"hidden":""}>${esc(t.text)}</p>
       ${lastTimeLine(id)}
-      ${easedLine(w,id)}
-      <div class="row exacts"><button class="pill" data-act="swap-open" data-i="${idx}">⇄ Swap exercise</button></div></section>
+      ${easedLine(w,id)}</section>
     ${swapNote(w,id,idx)}
     <div id="logwrap">${loggerHTML(day,idx)}</div>
     <details class="howbox" data-how="${esc(id)}" ${open?"open":""}>
@@ -1276,7 +1278,7 @@ function carryForward(s,f,old){
   if(f==="w") s.pw=s[f];
 }
 function stepper(s,f,label){
-  return `<div class="stepper"><div class="ctl"><button data-act="nudge" data-k="${s.k}" data-f="${f}" data-d="-1" aria-label="Decrease ${label}">−</button>
+  return `<div class="stepper ${String(s[f]??"").length>3?"long":""}"><div class="ctl"><button data-act="nudge" data-k="${s.k}" data-f="${f}" data-d="-1" aria-label="Decrease ${label}">−</button>
     <input id="s-${s.k}-${f}" inputmode="decimal" value="${esc(s[f])}" placeholder="0" data-act="set" data-k="${s.k}" data-f="${f}" aria-label="${label}">
     <button data-act="nudge" data-k="${s.k}" data-f="${f}" data-d="1" aria-label="Increase ${label}">+</button></div><span class="lbl">${esc(label)}</span></div>`;
 }
@@ -1544,6 +1546,7 @@ function viewProgress(){
   ${planCard()}`,
     lifts:()=>`  <section class="card chart"><div class="spread"><h3>Getting stronger</h3>${opts?`<select id="chartEx" data-act="chart-ex" class="sel">${opts}</select>`:""}</div>
     ${logged.length?strengthChart(S.chartEx):`<p class="small muted">After your first couple of workouts, a line shows each lift going up.</p>`}</section>
+  ${goalsCard()}
   ${paceCard()}
   ${learnedCard()}`,
     body:()=>`${inbodyCard()}
@@ -1805,7 +1808,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="s-pair"){ togglePair(+b.dataset.i); }
   else if(a==="s-rm"){ if(b.dataset.confirm!=="1"){ b.dataset.confirm="1"; b.textContent="?"; b.classList.add("warn"); setTimeout(()=>{ if(b.isConnected){ b.dataset.confirm=""; b.textContent="×"; b.classList.remove("warn"); } },2500); return; } removeEx(+b.dataset.i); }
   else if(a==="setw"){ const s=S.active.sets.find(x=>x.k===b.dataset.k); if(s){ const old=s.w; s.w=+b.dataset.v; carryForward(s,"w",old); updateLogger(); saveActiveSoon(); } }
-  else if(a==="warm"||a==="cool"){ const o=S.active[a]=S.active[a]||{}; o[b.dataset.k]=!o[b.dataset.k]; b.classList.toggle("on",!!o[b.dataset.k]); b.closest(".warmrow")?.classList.toggle("on",!!o[b.dataset.k]); const sc=b.closest(".stcard"); if(sc){ const sm=$("#stretchmap"); if(sm) sm.outerHTML=stretchMap(S.active,coolDownFor(S.active)); sc.classList.toggle("on",!!o[b.dataset.k]); const l=b.querySelector("span:last-child"); if(l) l.textContent=o[b.dataset.k]?"Done":"Mark done"; } saveActiveSoon(); }
+  else if(a==="warm"||a==="cool"){ const o=S.active[a]=S.active[a]||{}; o[b.dataset.k]=!o[b.dataset.k]; b.classList.toggle("on",!!o[b.dataset.k]); b.closest(".warmrow")?.classList.toggle("on",!!o[b.dataset.k]); const sc=b.closest(".stcard"); if(sc){ const sm=$("#stretchmap"); if(sm) sm.outerHTML=stretchMap(S.active,coolDownFor(S.active)); sc.classList.toggle("on",!!o[b.dataset.k]); const l=b.querySelector("span:last-child"); if(l) l.textContent=o[b.dataset.k]?"Done":"Mark done"; if(o[b.dataset.k]){ sc.querySelector(".stn").textContent="✓"; const nx=[...document.querySelectorAll(".stcard")].find(c=>!o[c.dataset.st]); sc.open=false; if(nx){ nx.open=true; setTimeout(()=>window.scrollTo({top:nx.getBoundingClientRect().top+scrollY-90,behavior:"smooth"}),60); } } else sc.querySelector(".stn").textContent=[...document.querySelectorAll(".stcard")].indexOf(sc)+1; } saveActiveSoon(); }
   else if(a==="hold"){ startRest(40,"Hold · "+(b.dataset.n||"stretch"),"Breathe slowly, both sides"); }
   else if(a==="rpe"){ S.active.rpe=+b.dataset.v; document.querySelectorAll('[data-act="rpe"]').forEach(x=>x.classList.toggle("on",x===b)); saveActiveSoon(); }
   else if(a==="wstep"){
@@ -1833,7 +1836,7 @@ document.addEventListener("click",async ev=>{
     if(!(+s.r>0)){ toast(`Set your ${e.timed?"seconds":"reps"} first`); return; }
     if(e.inc>0 && !(+s.w>0)){ toast("Set the weight first"); return; }
     if(S.hold?.k===s.k) holdStop(true);
-    s.done=true; s.feel=fl.k; s.rir=fl.rir; if(e.inc===0) s.w=0;
+    s.done=true; s.at=new Date().toISOString(); s.feel=fl.k; s.rir=fl.rir; if(e.inc===0) s.w=0;
     const nxt=S.active.sets.find(x=>x.ex===s.ex&&!x.done);
     S.hint="";
     if(nxt){
@@ -1857,14 +1860,14 @@ document.addEventListener("click",async ev=>{
       const order=day.ex.filter(x=>grp.includes(x)), pos=order.indexOf(s.ex), doneN=id=>S.active.sets.filter(x=>x.ex===id&&x.done).length, dA=doneN(s.ex);
       /* next partner that is still behind this one in the round and has a set left */
       let jump=null; for(let k=1;k<order.length;k++){ const o=order[(pos+k)%order.length]; if(doneN(o)<dA&&S.active.sets.some(x=>x.ex===o&&!x.done)){ jump=o; break; } }
-      if(jump){ stopRest(); S.hint=`Superset · straight on to ${EX[jump].n}, no rest`; go(()=>{ S.exIdx=day.ex.indexOf(jump); }); clearTimeout(saveT); saveActive(); return; }
+      if(jump){ stopRest(); S.hint=`Superset · straight on to ${EX[jump].n}, no rest`; go(()=>{ S.exIdx=day.ex.indexOf(jump); }); clearTimeout(saveT); saveActive(); showFeel(); return; }
       const first=order.find(o=>S.active.sets.some(x=>x.ex===o&&!x.done));
       startRest(restSec,"Rest · round done",first?`Next: ${EX[first].n}`:nextTxt);
       if(first&&first!==s.ex){ S.hint=""; go(()=>{ S.exIdx=day.ex.indexOf(first); }); } else updateLogger();
-      clearTimeout(saveT); saveActive(); return;
+      clearTimeout(saveT); saveActive(); showFeel(); return;
     }
     startRest(restSec,restSec>e.rest?"Rest · 3 min after a tough set":"Rest",nextTxt);
-    updateLogger(); clearTimeout(saveT); saveActive();
+    updateLogger(); clearTimeout(saveT); saveActive(); showFeel();
   }
   else if(a==="add-set"){
     const id=b.dataset.ex, grp=groupOf(id), n=S.active.sets.filter(x=>x.ex===id).length+1;
@@ -1878,15 +1881,12 @@ document.addEventListener("click",async ev=>{
   else if(a==="del-set"){ const id=b.dataset.ex, last=S.active.sets.filter(x=>x.ex===id&&!x.done).at(-1); if(last) S.active.sets=S.active.sets.filter(x=>x!==last); updateLogger(); saveActiveSoon(); }
   else if(a==="cancel-session"){
     if(b.dataset.confirm!=="1"){ b.dataset.confirm="1"; b.textContent="Tap again to discard"; setTimeout(()=>{b.dataset.confirm="";b.textContent="Discard workout";},3000); return; }
-    const id=S.active.id; S.active=null; S.paused=false; stopRest(); render(); try{await Store.del("workouts",id);}catch(e){} toast("Workout discarded"); if(window.crUpdate){ setTimeout(()=>location.reload(),600); } /* a new version arrived mid-workout: switch now */
+    const id=S.active.id; leaveSession(); render(); try{ await saveQ; await Store.del("workouts",id);}catch(e){} toast("Workout discarded"); if(window.crUpdate){ setTimeout(()=>location.reload(),600); } /* a new version arrived mid-workout: switch now */
   }
   else if(a==="finish"){
-    const w=S.active; w.status="done"; w.finishedAt=new Date().toISOString(); w.durationMin=Math.max(1,Math.round((Date.now()-new Date(w.startedAt).getTime())/6e4));
-    w.sets=w.sets.filter(s=>s.done);
-    /* keep each exercise's name on the workout itself: custom ones live in settings, which another device can overwrite */
-    w.names=Object.fromEntries([...new Set(w.sets.map(s=>s.ex))].filter(id=>EX[id]&&!EX[id].placeholder).map(id=>[id,EX[id].n]));
-    if(w.dayId==="free") w.dayName=freeName(w);
-    await saveActive(); S.workouts=[w,...S.workouts.filter(x=>x.id!==w.id)]; S.active=null; S.paused=false; S.step=0; stopRest(); try{wake?.release();}catch(e){}
+    if(!S.active||S.finishing) return; S.finishing=true;
+    const ok=await finishActive(new Date().toISOString()); S.finishing=false;
+    if(!ok){ toast("Couldn't save yet. Your workout is still here, tap Save again."); return; }
     const nW=doneWorkouts().filter(x=>x.date>=weekStart(todayISO())).length;
     go(()=>{}); toast(nW>1?`Saved. That's ${nW} workouts this week 🎉`:"Saved. Nice work 🎉");
   }
@@ -2233,11 +2233,61 @@ function saveActiveSoon(){ clearTimeout(saveT); saveT=setTimeout(saveActive,350)
 const flushSave=()=>{ if(saveT){ clearTimeout(saveT); saveT=null; saveActive(); } };
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) flushSave(); });
 window.addEventListener("pagehide",flushSave);
+/* saves run one after another, and an in-progress copy never overwrites a workout that is already finished */
+let saveQ=Promise.resolve(true);
+function putWorkout(w){
+  const {id,...body}=JSON.parse(JSON.stringify(w));
+  return saveQ=saveQ.then(async()=>{
+    try{ if(body.status==="active"){ const cur=await Store.get("workouts",id); if(cur?.status==="done") return true; }
+      await Store.put("workouts",id,body); return true; }
+    catch(e){ console.warn("save",e); return false; } });
+}
 async function saveActive(){
-  if(!S.active) return;
-  const {id,...body}=S.active;
-  try{ await Store.put("workouts",id,body); }
-  catch(e){ toast("Couldn't save on this phone."); }
+  if(!S.active) return true;
+  const ok=await putWorkout(S.active); if(!ok) toast("Couldn't save on this phone."); return ok;
+}
+/* a workout is over: keep the logged sets, mark it done. Returns false (and changes nothing) if the save failed */
+function doneCopy(a,finishedAt){
+  const w=JSON.parse(JSON.stringify(a)); w.status="done"; w.finishedAt=finishedAt;
+  w.durationMin=Math.max(1,Math.round((Date.parse(finishedAt)-Date.parse(w.startedAt))/6e4));
+  w.sets=(w.sets||[]).filter(s=>s.done);
+  /* keep each exercise's name on the workout itself: custom ones live in settings, which another device can overwrite */
+  w.names=Object.fromEntries([...new Set(w.sets.map(s=>s.ex))].filter(id=>EX[id]&&!EX[id].placeholder).map(id=>[id,EX[id].n]));
+  if(w.dayId==="free") w.dayName=freeName(w);
+  return w;
+}
+function leaveSession(){ clearTimeout(saveT); saveT=null; S.active=null; S.paused=false; S.step=0; S.exIdx=0; S.hint=""; stopRest(); try{wake?.release();}catch(e){} try{localStorage.removeItem("cr_pos");}catch(e){} }
+async function finishActive(finishedAt){
+  const w=doneCopy(S.active,finishedAt);
+  if(!(await putWorkout(w))) return false;
+  S.workouts=[w,...S.workouts.filter(x=>x.id!==w.id)]; if(S.active?.id===w.id) leaveSession();
+  return true;
+}
+/* when the last set was logged (older saves have no time per set: allow 4 minutes a set) */
+function lastSetAt(w){
+  const d=(w.sets||[]).filter(s=>s.done), t=Math.max(0,...d.map(s=>Date.parse(s.at||"")||0));
+  return t||Math.min(Date.now(),Date.parse(w.startedAt)+d.length*4*6e4);
+}
+const allLogged = w => (w.sets||[]).length>0&&w.sets.every(s=>s.done);
+/* Forgot to tap Save? With every set logged it saves itself after 2 hours; a part-done one after 8 hours. */
+const forgotten = w => { const n=(w.sets||[]).filter(s=>s.done).length; return n>0&&Date.now()-lastSetAt(w)>(allLogged(w)&&w.dayId!=="free"?2:8)*36e5; };
+let tidying=false;
+async function tidyForgotten(){
+  if(tidying||S.finishing||S.dbState!=="on"||!S.active||!forgotten(S.active)) return;
+  tidying=true;
+  try{ const w=S.active; if(await finishActive(new Date(lastSetAt(w)).toISOString())){ render(); toast(`Saved your ${fmtDate(w.date)} workout for you`); } }
+  finally{ tidying=false; }
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tidyForgotten(); });
+/* folds that must survive a redraw (picking a muscle group redraws Home) */
+document.addEventListener("toggle",ev=>{ const k=ev.target?.dataset?.keep; if(k) (S.folds=S.folds||{})[k]=ev.target.open; },true);
+/* reopen exactly where he was; with every set logged that is the stretch or the Save screen, never exercise 1 */
+function restorePlace(act){
+  let pos=null; try{ pos=JSON.parse(localStorage.getItem("cr_pos")||"null"); }catch(e){}
+  const dd=sessionDay(act), any=(act.sets||[]).some(s=>s.done), todo=dd.ex.findIndex(x=>(act.sets||[]).some(s=>s.ex===x&&!s.done));
+  S.step=any?1:0; S.exIdx=Math.max(0,todo);
+  if(pos?.id===act.id){ S.step=+pos.step||0; S.exIdx=Math.max(0,Math.min(+pos.ex||0,dd.ex.length-1)); }
+  if(any&&todo<0&&act.dayId!=="free"&&S.step<2) S.step=Date.now()-lastSetAt(act)>20*6e4?3:2;
 }
 async function ensureStart(){
   if(S.settings?.programStart) return;
@@ -2298,8 +2348,9 @@ async function startSession(dayId){
   const learn=lrn.notes;
   /* everything made easier today, so it can be undone from the exercise screen */
   const eased={};
-  res.ex.forEach((id,i)=>{ const full=setsFor(day,day.ex[i],ph), less=Math.max(0,full-lrn.sets[id]), lighter=sets.some(x=>x.ex===id&&x.ow!=null);
-    if(less||lighter) eased[id]={sets:less,why:[...(lrn.why[id]||[]),...adjust.filter(a=>a.ex===id&&a.to<a.from).map(a=>a.why)]}; });
+  const light=ph.key==="deload"?`Planned lighter workout, ${(wk-4)%16-13} of 2. After 14 harder ones, two easy ones let your joints catch up. Trainers call it a deload.`:"";
+  res.ex.forEach((id,i)=>{ const full=setsFor(day,day.ex[i],light?{...ph,sets:3}:ph), less=Math.max(0,full-lrn.sets[id]), lighter=sets.some(x=>x.ex===id&&x.ow!=null);
+    if(less||lighter) eased[id]={sets:less,why:[...(light?[light]:[]),...(lrn.why[id]||[]),...adjust.filter(a=>a.ex===id&&a.to<a.from).map(a=>a.why)]}; });
   S.active={id:uid(),status:"active",where:atHome()?"home":"gym",dayId,dayName:day.name,week:wk,n:wk,date:todayISO(),startedAt:new Date().toISOString(),exList:res.ex,swaps:res.swaps,upgraded:res.upgraded,kept:res.kept,missing:res.missing,adjust,learn,eased,sets,warm:{},cool:{},...(res.wild?{wild:res.wild}:{})};
   { const g=planPairs(day,res.ex).filter(p=>p.every(id=>sets.some(x=>x.ex===id))); if(g.length) S.active.groups=g; }
   S.step=0; S.exIdx=0; S.hint=""; S.paused=false; S.view="today"; render(); window.scrollTo(0,0);
@@ -2339,12 +2390,15 @@ render();
   const takeWorkouts=list=>{
     S.workouts=list.sort((a,b)=>String(b.date+(b.startedAt||"")).localeCompare(a.date+(a.startedAt||"")));
     S.workouts.forEach(w=>{ (w.sets||[]).forEach(s=>ensureEx(s.ex,w.names?.[s.ex])); (w.exList||[]).forEach(id=>ensureEx(id,w.names?.[id])); });
+    /* finished somewhere else (another phone or tab): let go of the in-progress copy here */
+    if(S.active&&!S.finishing&&S.workouts.some(w=>w.id===S.active.id&&w.status==="done")) leaveSession();
     const act=S.workouts.find(w=>w.status==="active");
-    if(act && !S.active){ S.active=JSON.parse(JSON.stringify(act)); S.paused=S.view!=="today"; S.step=(act.sets||[]).some(s=>s.done)?1:0; const dd=sessionDay(act); S.exIdx=Math.max(0,dd.ex.findIndex(x=>(act.sets||[]).some(s=>s.ex===x&&!s.done))); }
+    if(act&&!S.active&&!S.finishing){ S.active=JSON.parse(JSON.stringify(act)); S.paused=S.view!=="today"; restorePlace(act); }
+    if(S.active&&forgotten(S.active)) setTimeout(tidyForgotten,0);
   };
   takeWorkouts(await Store.list("workouts"));
   S.checkins=await Store.list("checkins"); hydratePhotoUrls();
-  S.dbState="on"; render();
+  S.dbState="on"; render(); tidyForgotten();
   setTimeout(applyMyGym,1500);
   /* live updates (sync from another device, imports): never redraw mid-set */
   Store.subscribe("settings",s=>{ S.settings=s; applyCustomEx(); applyBlock(); if(!inSession()) render(); });
