@@ -220,3 +220,23 @@ v3.17.0: "Last time" on the exercise screen is a button (`lastTimeLine`) that op
 v3.18.0: hold timer cues (`holdTick`, `holdSay` via speechSynthesis + buzz, label flash). Timed: "Get ready", "Go", "Halfway" (20s+), "15 seconds left" (40s+), 5 to 1, "Done". New open timer (`holdStart(k,true)`, `S.hold.open`): counts up, calls every 10 s, Stop logs the time (auto-stops at 10 min). Voice can be muted (`settings.holdVoice`).
 
 v3.19.0: workouts 1 and 3 (no hip hinge) end with `backext`, 2 sets, so the lower back gets direct work every session; 2 and 4 already have the RDL.
+
+v3.20.0: finished workouts stay finished. He could log every set, never tap Save, and find the workout reopened on
+exercise 1. Now: `restorePlace` reopens at the saved step (`cr_pos`), or the stretch / Save screen when every set is logged;
+`tidyForgotten` saves a forgotten workout by itself (2 h after the last set when all are logged, 8 h when part done; `s.at` is
+the time each set was logged and becomes the finish time); Home's in-progress card has "Finish and save". Saves run in a queue
+(`putWorkout`) and an active copy never overwrites a done one; finishing only leaves the screen if the save worked
+(`finishActive`). Sync (store.js): a doc changed while it was uploading stays queued, a pulled "active" never replaces a local
+"done", and a dropped IndexedDB connection is reopened. Fewer sets than usual now says so beside the set number ("Set 1 of 2 ·
+usually 3"), and lighter (deload) workouts are recorded in `w.eased` with the reason, so Easier | Normal works there too.
+
+v3.21.0: UX pass, less scrolling mid-workout. Lift screen: Swap sits beside the move number, "Last time" is one line, the coaching
+line hides after the first set, 3 recent weights in one row, so Easy / Good / Tough stay on screen (`showFeel` scrolls to them after each logged set on small phones or in pairs);
+long weights ("37.5") shrink to fit (`.stepper.long`). Stretches are an accordion (`details.stcard`): one open, marking it done
+opens the next. The stretch button says "Next: save workout" (it used to say "Finish workout" and saved nothing). "How was it
+overall?" comes right after the celebration. The pre-workout brief opens by itself only when something changed today. The plan
+sheet folds every workout but the next one. Home shows the workout before the refresh offer.
+
+v3.22.0: Home folds "My own workout" and "Your body and your plan" (`.homefold`, state in `S.folds`). The debrief lists only lifts that
+changed (weight moved, slipped, new, or weight goes up next time); lifts that just need one more rep are folded under "N more on
+track" with that advice said once. Block goals moved from Overview to Lifts (`goalsCard`).
