@@ -835,3 +835,24 @@ button.lasttime{width:100%;border:0;font:inherit;color:inherit;text-align:left;c
 .exhist li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 .exhist li:last-child{border-bottom:0}
 .hold-voice{justify-self:center}.hold-ring.open{background:var(--mint)}
+/* v3.21: less scrolling mid-workout */
+.exrow{display:flex;align-items:center;justify-content:space-between;gap:10px} .exrow .pill{flex:none;min-height:40px}
+.stepper .ctl{padding:6px} .stepper.long input{font-size:25px;letter-spacing:-.02em} .stepper.long .ctl{grid-template-columns:40px minmax(0,1fr) 40px} .stepper.long button{width:40px}
+.steppers:not(.one):has(.stepper.long:first-child){grid-template-columns:1.12fr 1fr}
+.quickw{flex-wrap:nowrap} .quickw .pill{min-height:40px;padding:6px 10px;white-space:nowrap}
+.logger .q{white-space:nowrap}
+.stcard>summary{list-style:none;cursor:pointer} .stcard>summary::-webkit-details-marker{display:none}
+.stcard>summary .chev{margin-left:auto;font-size:22px;color:var(--muted);transition:transform .2s} .stcard[open]>summary .chev{transform:rotate(90deg)}
+.stcard[open]>*+*{margin-top:12px} .stcard.on{opacity:.75}
+.stcard .pill{flex:none} .stfeel{display:flex;gap:12px;align-items:center} .stfeel>:first-child{flex:none;width:92px}
+.daypick{display:block} .daypick>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer} .daypick>summary::-webkit-details-marker{display:none}
+.daypick>summary .daypick-fig{flex:none;width:84px} .daypick>summary .tt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1} .daypick>summary b{font:800 19px "Bricolage Grotesque",sans-serif}
+.daypick>summary .chev{font-size:22px;color:var(--muted);transition:transform .2s} .daypick[open]>summary .chev{transform:rotate(90deg)} .daypick[open] .daypick-main{margin-top:12px}
+@media (max-width:385px){.stepper.long input{font-size:21px} .stepper.long .ctl{grid-template-columns:36px minmax(0,1fr) 36px;padding:5px} .stepper.long button{width:36px}}
+@media (max-width:385px){.stepper .ctl{grid-template-columns:38px minmax(0,1fr) 38px;padding:5px} .stepper button{width:38px;height:42px} .stepper input{font-size:27px}  .stepper.long input{font-size:21px}}
+.homefold>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;min-height:44px} .homefold>summary::-webkit-details-marker{display:none}
+.homefold>summary .tt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0} .homefold>summary b{font:800 18px "Bricolage Grotesque",sans-serif} .homefold>summary small{font-size:14px}
+.homefold>summary .chev{font-size:22px;color:var(--muted);transition:transform .2s} .homefold[open]>summary .chev{transform:rotate(90deg)} .homefold[open]>*+*{margin-top:12px}
+.homefold .health{background:var(--bg)} .homefold .tip{padding:0 2px}
+.pblist .pb-s{display:flex;flex-direction:row;gap:10px;align-items:flex-start}
+.homefold>summary b{color:var(--ink)}
