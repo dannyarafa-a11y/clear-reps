@@ -165,17 +165,29 @@ const Store = (() => {
     try {
       const uid = session.user.id;
       /* push */
-      const keys = await tx("outbox", "readonly", s => req(s.getAllKeys()));
+      /* workouts and settings go first and photos last, and one item that fails never blocks the rest
+         (Dec 2026: one progress photo kept failing and held back two weeks of workouts) */
+      const keys = (await tx("outbox", "readonly", s => req(s.getAllKeys()))).sort((a, b) => String(a).startsWith("blob:") - String(b).startsWith("blob:"));
+      let failed = 0, lastErr = "";
       for (const key of keys) {
         let sent = null;
+        try {
         if (String(key).startsWith("blob:")) {
           const id = key.slice(5), r = await tx("blobs", "readonly", s => req(s.get(id)));
-          if (r?.blob) { const { error } = await sb.storage.from("photos").upload(uid + "/" + id, r.blob, { upsert: true, contentType: r.type || "image/jpeg" }); if (error) throw error; }
+          if (r?.blob) {
+            /* iOS can hand back a stored Blob it can no longer read: copy it into memory first, and drop an empty one */
+            let buf = null; try { buf = await r.blob.arrayBuffer(); } catch (e) {}
+            if (buf && buf.byteLength) {
+              const { error } = await sb.storage.from("photos").upload(uid + "/" + id, new Blob([buf], { type: r.type || "image/jpeg" }), { upsert: true, contentType: r.type || "image/jpeg" });
+              if (error) throw error;
+            }
+          }
         } else {
           sent = await tx("docs", "readonly", s => req(s.get(key)));
           const row = sent;
           if (row) { const { error } = await sb.from("documents").upsert({ user_id: uid, coll: row.coll, id: row.id, data: row.data, deleted: row.deleted, updated_at: row.updated_at }, { onConflict: "user_id,coll,id" }); if (error) throw error; }
         }
+        } catch (e) { failed++; lastErr = (String(key).startsWith("blob:") ? "A photo couldn't upload: " : "") + (e?.message || String(e)); continue; }
         /* changed again while it was uploading (last set, then Save): leave it queued so the newer version goes up too */
         let newer = false;
         await tx(["docs", "outbox"], "readwrite", (d, o) => { const g = d.get(key); g.onsuccess = () => { newer = !!(sent && g.result && g.result.updated_at !== sent.updated_at); if (!newer) o.delete(key); }; });
@@ -202,6 +214,7 @@ const Store = (() => {
       await metaSet("lastPull", newest);
       touched.forEach(c => notify(c));
       state.lastSync = new Date();
+      if (failed) state.error = lastErr;
     } catch (e) { state.error = e?.message || "sync failed"; console.warn("sync", e); }
     syncing = false; emit("sync");
     if (pushAgain) { pushAgain = false; scheduleSync(500); }

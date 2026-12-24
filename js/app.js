@@ -1573,7 +1573,7 @@ function accountCard(){
     <input id="acct-newpass" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" aria-label="New password" style="margin:6px 0">
     <div class="row"><button class="btn" data-act="acct-setpass">Save password</button></div>
     ${a.err?`<p class="small" style="color:var(--hot)">${esc(a.err)}</p>`:""}`;
-  else if(me) body=`<p class="small muted">Signed in as <b>${esc(me)}</b>. Changes sync both ways whenever you're online.</p>
+  else if(me) body=`<p class="small muted">Signed in as <b>${esc(me)}</b>. Changes sync both ways whenever you're online.</p>${Store.state.error&&Store.state.error!=="offline"?`<p class="small" style="color:var(--hot);margin:4px 0 0">Last sync problem: ${esc(Store.state.error)}</p>`:""}
     <div class="row"><button class="pill" data-act="sync-now">↻ Sync now</button><button class="pill quiet" data-act="acct-out">Sign out</button></div>`;
   else if(a.stage==="resetsent") body=`<p class="small muted">Check <b>${esc(a.email)}</b> for a reset email. Tap the link. It opens Clear Reps in Safari, where you choose a new password. Then come back here and sign in with it.</p>
     <button class="btn" data-act="acct-reset">Back to sign in</button>`;

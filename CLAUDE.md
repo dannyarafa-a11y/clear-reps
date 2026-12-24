@@ -240,3 +240,5 @@ sheet folds every workout but the next one. Home shows the workout before the re
 v3.22.0: Home folds "My own workout" and "Your body and your plan" (`.homefold`, state in `S.folds`). The debrief lists only lifts that
 changed (weight moved, slipped, new, or weight goes up next time); lifts that just need one more rep are folded under "N more on
 track" with that advice said once. Block goals moved from Overview to Lifts (`goalsCard`).
+
+v3.22.1: sync no longer stops at the first failure (`runSync` in store.js): docs go before photos, each item is tried on its own, and the last error shows in Backup & sync. A progress photo that kept getting a 400 from Storage had held back every workout from Dec 12 on. Photos are copied into memory before upload (iOS IndexedDB blobs), empty ones are skipped.
