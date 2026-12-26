@@ -75,15 +75,19 @@ const Store = (() => {
     putSettings: data => writeLocal("settings", "main", data, false),
     subscribe(coll, cb) { subs[coll].add(cb); if (coll === "auth") cb(session); else if (coll === "sync") cb(state); else notify(coll); return () => subs[coll].delete(cb); },
     /* progress photos: kept on the phone, uploaded to Storage when signed in */
+    /* photos are stored as raw bytes, not Blobs: iPhones can lose a Blob saved in IndexedDB (it comes back empty),
+       which is how December's check-in photos never uploaded */
     async putBlob(id, blob) {
-      await tx(["blobs", "outbox"], "readwrite", (b, o) => { b.put({ id, blob, type: blob.type }); o.put({ key: "blob:" + id }); });
+      const buf = await blob.arrayBuffer();
+      await tx(["blobs", "outbox"], "readwrite", (b, o) => { b.put({ id, buf, type: blob.type || "image/jpeg" }); o.put({ key: "blob:" + id }); });
       state.pending++; emit("sync"); scheduleSync(1500);
     },
     async blobUrl(id) {
       const r = await tx("blobs", "readonly", s => req(s.get(id)));
-      if (r?.blob) return URL.createObjectURL(r.blob);
+      const local = await blobBytes(r);
+      if (local) return URL.createObjectURL(new Blob([local], { type: r.type || "image/jpeg" }));
       if (sb && session) {
-        try { const { data } = await sb.storage.from("photos").download(session.user.id + "/" + id); if (data) { await tx("blobs", "readwrite", s => { s.put({ id, blob: data, type: data.type }); }); return URL.createObjectURL(data); } } catch (e) {}
+        try { const { data } = await sb.storage.from("photos").download(session.user.id + "/" + id); if (data) { const buf = await data.arrayBuffer(); await tx("blobs", "readwrite", s => { s.put({ id, buf, type: data.type }); }); return URL.createObjectURL(data); } } catch (e) {}
       }
       return null;
     },
@@ -157,6 +161,13 @@ const Store = (() => {
 
   /* ---------- sync loop ---------- */
   function scheduleSync(ms) { clearTimeout(syncT); syncT = setTimeout(() => runSync(false), ms); }
+  /* a stored photo's bytes: new ones are saved as bytes, old ones as a Blob that may no longer read */
+  async function blobBytes(r) {
+    if (!r) return null;
+    if (r.buf && r.buf.byteLength) return r.buf;
+    if (r.blob) { try { const b = await r.blob.arrayBuffer(); if (b.byteLength) return b; } catch (e) {} }
+    return null;
+  }
   async function runSync(force) {
     if (!sb || !session) return;
     if (!navigator.onLine) { state.error = "offline"; emit("sync"); return; }
@@ -174,10 +185,10 @@ const Store = (() => {
         try {
         if (String(key).startsWith("blob:")) {
           const id = key.slice(5), r = await tx("blobs", "readonly", s => req(s.get(id)));
-          if (r?.blob) {
-            /* iOS can hand back a stored Blob it can no longer read: copy it into memory first, and drop an empty one */
-            let buf = null; try { buf = await r.blob.arrayBuffer(); } catch (e) {}
-            if (buf && buf.byteLength) {
+          if (r) {
+            /* old photos were saved as Blobs, which iOS can hand back empty: those are skipped */
+            const buf = await blobBytes(r);
+            if (buf) {
               const { error } = await sb.storage.from("photos").upload(uid + "/" + id, new Blob([buf], { type: r.type || "image/jpeg" }), { upsert: true, contentType: r.type || "image/jpeg" });
               if (error) throw error;
             }

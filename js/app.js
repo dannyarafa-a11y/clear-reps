@@ -16,6 +16,18 @@ const EX = {
  lunge:{n:"Walking lunge",m:["quads","glutes"],s:["hamstrings"],r:[8,12],per:"per leg",rest:90,inc:2,eq:"Dumbbells (per hand) or bodyweight",
   cues:["Long enough step that the front shin stays fairly upright","Back knee drops toward the floor under control","Drive up through the front heel"],
   mist:["Short choppy steps that load the knee","Torso collapsing forward"],feel:"Front thigh and glute of the front leg.",swap:"Split squat (stationary)"},
+ bss:{n:"Bulgarian split squat",m:["quads","glutes"],s:["hamstrings"],r:[8,12],per:"per leg",rest:90,inc:2,eq:"One dumbbell held at your chest with both hands, back foot on a bench",
+  cues:["Back foot laces-down on a bench, front foot a big step ahead","Hold one dumbbell upright against your chest","Drop straight down until the back knee nearly touches the floor","Drive up through the front heel; do all reps on one leg, then switch"],
+  mist:["Front foot too close, so the knee shoots past the toes","Bouncing off the bottom"],feel:"Front thigh and glute of the front leg.",swap:"Smith machine split squat",
+  tip:"If you need to stop, just put the back foot down. Your grip only has to hold one dumbbell, and with both hands."},
+ smithsplit:{n:"Smith machine split squat",m:["quads","glutes"],s:["hamstrings"],r:[8,12],per:"per leg",rest:90,inc:5,eq:"Smith machine (weight = plates added, both sides)",
+  cues:["Set the safety stops a little below where your back knee stops","Bar on your upper back, one foot forward, one back, like a lunge that stays put","Lower straight down, then drive up through the front heel","Do all reps on one leg, then switch"],
+  mist:["Feet too close together","Leaning on the bar instead of standing tall"],feel:"Front thigh and glute of the front leg.",swap:"Bulgarian split squat",
+  tip:"Stuck at the bottom? Twist your wrists forward and the bar hooks onto the rack at any height, or lower it onto the safety stops. You can't get trapped."},
+ hacksquat:{n:"Hack squat machine",m:["quads"],s:["glutes"],r:[8,12],rest:120,inc:5,eq:"Hack squat or pendulum machine: you stand on a platform, pads on your shoulders",
+  cues:["Shoulders under the pads, back flat against the backrest","Feet shoulder-width, middle of the platform","Release the handles, lower until the thighs are level with the platform","Push back up through the whole foot"],
+  mist:["Heels lifting","Knees caving inward"],feel:"Front of the thighs, mostly.",swap:"Leg press",
+  tip:"Want it one leg at a time? Put one foot in the middle of the platform and let the other hang. Halve the weight. To stop, rack the handles at any point."},
  legcurl:{n:"Seated leg curl",m:["hamstrings"],s:[],r:[10,15],rest:75,inc:5,eq:"Machine",
   cues:["Knee lined up with the machine's pivot","Curl fully, squeeze for a second","Let it back slowly, about 2–3 seconds"],
   mist:["Hips lifting off the seat","Letting the weight drop back"],feel:"Back of the thighs.",swap:"Lying leg curl"},
@@ -134,12 +146,12 @@ const EX = {
 };
 
 /* ---------- my gym: what each exercise needs ("a|b" means either one) and swaps in order of preference ---------- */
-const EQUIP = [["dumbbells","Dumbbells"],["barbell","Barbell"],["bench","Adjustable bench"],["legpress","Leg press"],["legcurl","Leg curl machine"],["legext","Leg extension machine"],["calfmachine","Calf raise machine"],["cable","Cable machine"],["pulldown","Lat pulldown"],["cablerow","Seated cable row"],["pecdeck","Pec deck"],["chestpress","Chest press machine"],["shmachine","Shoulder press machine"],["assistpull","Assisted pull-up machine"],["hipthrustm","Hip thrust machine"],["backextbench","Back extension bench"],["smith","Smith machine"],["pullupbar","Pull-up bar"],["bands","Resistance bands"],["kettlebells","Kettlebells"],["medball","Medicine ball"],["swissball","Exercise ball"],["foamroller","Foam roller"],["ezbar","EZ curl bar"]];
+const EQUIP = [["dumbbells","Dumbbells"],["barbell","Barbell"],["bench","Adjustable bench"],["legpress","Leg press"],["legcurl","Leg curl machine"],["legext","Leg extension machine"],["calfmachine","Calf raise machine"],["cable","Cable machine"],["pulldown","Lat pulldown"],["cablerow","Seated cable row"],["pecdeck","Pec deck"],["chestpress","Chest press machine"],["shmachine","Shoulder press machine"],["assistpull","Assisted pull-up machine"],["hipthrustm","Hip thrust machine"],["backextbench","Back extension bench"],["smith","Smith machine"],["hacksquat","Hack squat / pendulum machine"],["pullupbar","Pull-up bar"],["bands","Resistance bands"],["kettlebells","Kettlebells"],["medball","Medicine ball"],["swissball","Exercise ball"],["foamroller","Foam roller"],["ezbar","EZ curl bar"]];
 const EQN = Object.fromEntries(EQUIP);
 /* any of these counts as "a machine" for library exercises that just say "machine" */
-const MACHINES = ["legpress","legcurl","legext","calfmachine","cable","pulldown","cablerow","pecdeck","chestpress","shmachine","assistpull","hipthrustm","smith"];
+const MACHINES = ["legpress","legcurl","legext","calfmachine","cable","pulldown","cablerow","pecdeck","chestpress","shmachine","assistpull","hipthrustm","smith","hacksquat"];
 const GEAR = {
- legpress:[["legpress"],["gobletsquat","lunge"]], rdl:[["dumbbells"],["legcurl","dblegcurl","bwhamcurl"]], lunge:[[],[]],
+ legpress:[["legpress"],["gobletsquat","lunge"]], rdl:[["dumbbells"],["legcurl","dblegcurl","bwhamcurl"]], lunge:[[],[]], bss:[["dumbbells","bench"],["smithsplit","hacksquat","lunge"]], smithsplit:[["smith"],["bss","hacksquat","lunge"]], hacksquat:[["hacksquat"],["legpress","bss"]],
  legcurl:[["legcurl"],["dblegcurl","bwhamcurl"]], shpress:[["dumbbells"],["shpressm"]], lateral:[["dumbbells"],["shpressm"]],
  calf:[["calfmachine"],["slcalf"]], dbbench:[["dumbbells","bench"],["chestpressm","pushup"]], incline:[["dumbbells","bench"],["chestpressm","pushup"]],
  pecfly:[["pecdeck|cable"],["chestpressm","pushup"]], pushdown:[["cable"],["benchdip"]], curl:[["dumbbells"],["cablecurl"]],
@@ -151,9 +163,11 @@ const GEAR = {
  benchdip:[["bench"],["pushup"]], cablecurl:[["cable"],[]], slcalf:[[],[]], reversefly:[["dumbbells"],[]], dbpullover:[["dumbbells","bench"],[]]
 };
 Object.entries(GEAR).forEach(([k,[needs,alts]])=>{ if(EX[k]){ EX[k].needs=needs; EX[k].alts=alts; } });
+/* gym moves with a tip: it reads as the last cue */
+["bss","smithsplit","hacksquat"].forEach(k=>{ const e=EX[k]; if(e?.tip) e.cues=[...e.cues,e.tip]; });
 Object.values(EX).forEach(e=>{ e.needs=e.needs||[]; e.alts=e.alts||[]; });
 /* photos: matching Free Exercise DB entry for each built-in exercise, [library id, photo chunk] */
-const EX_LIB = {cablecrunch:["Cable_Crunch",1],hangraise:["Hanging_Leg_Raise",4],ballslam:["Overhead_Slam",8],legpress:["Leg_Press",6],rdl:["Stiff-Legged_Dumbbell_Deadlift",12],lunge:["Dumbbell_Lunges",3],legcurl:["Seated_Leg_Curl",10],shpress:["Dumbbell_Shoulder_Press",3],lateral:["Side_Lateral_Raise",10],calf:["Standing_Calf_Raises",11],dbbench:["Dumbbell_Bench_Press",3],incline:["Incline_Dumbbell_Press",5],pecfly:["Butterfly",1],pushdown:["Triceps_Pushdown_-_Rope_Attachment",12],curl:["Dumbbell_Bicep_Curl",3],ohext:["Cable_Rope_Overhead_Triceps_Extension",2],hammer:["Hammer_Curls",4],pulldown:["Wide-Grip_Lat_Pulldown",13],cablerow:["Seated_Cable_Rows",9],dbrow:["One-Arm_Dumbbell_Row",7],facepull:["Face_Pull",4],hipthrust:["Barbell_Hip_Thrust",0],backext:["Hyperextensions_Back_Extensions",5],plank:["Plank",8],deadbug:["Dead_Bug",2],gobletsquat:["Goblet_Squat",4],chestpressm:["Leverage_Chest_Press",6],shpressm:["Machine_Shoulder_Military_Press",7],glutebridge:["Butt_Lift_Bridge",1],superman:["Superman",12],pushup:["Pushups",8],benchdip:["Bench_Dips",1],cablecurl:["Standing_Biceps_Cable_Curl",11],reversefly:["Reverse_Flyes",9],dbpullover:["Bent-Arm_Dumbbell_Pullover",1]};
+const EX_LIB = {bss:["Split_Squat_with_Dumbbells",8],smithsplit:["Smith_Single-Leg_Split_Squat",8],hacksquat:["Hack_Squat",6],cablecrunch:["Cable_Crunch",1],hangraise:["Hanging_Leg_Raise",4],ballslam:["Overhead_Slam",8],legpress:["Leg_Press",6],rdl:["Stiff-Legged_Dumbbell_Deadlift",12],lunge:["Dumbbell_Lunges",3],legcurl:["Seated_Leg_Curl",10],shpress:["Dumbbell_Shoulder_Press",3],lateral:["Side_Lateral_Raise",10],calf:["Standing_Calf_Raises",11],dbbench:["Dumbbell_Bench_Press",3],incline:["Incline_Dumbbell_Press",5],pecfly:["Butterfly",1],pushdown:["Triceps_Pushdown_-_Rope_Attachment",12],curl:["Dumbbell_Bicep_Curl",3],ohext:["Cable_Rope_Overhead_Triceps_Extension",2],hammer:["Hammer_Curls",4],pulldown:["Wide-Grip_Lat_Pulldown",13],cablerow:["Seated_Cable_Rows",9],dbrow:["One-Arm_Dumbbell_Row",7],facepull:["Face_Pull",4],hipthrust:["Barbell_Hip_Thrust",0],backext:["Hyperextensions_Back_Extensions",5],plank:["Plank",8],deadbug:["Dead_Bug",2],gobletsquat:["Goblet_Squat",4],chestpressm:["Leverage_Chest_Press",6],shpressm:["Machine_Shoulder_Military_Press",7],glutebridge:["Butt_Lift_Bridge",1],superman:["Superman",12],pushup:["Pushups",8],benchdip:["Bench_Dips",1],cablecurl:["Standing_Biceps_Cable_Curl",11],reversefly:["Reverse_Flyes",9],dbpullover:["Bent-Arm_Dumbbell_Pullover",1]};
 Object.entries(EX_LIB).forEach(([k,[lib,c]])=>{ if(EX[k]){ EX[k].lib=lib; EX[k].lc=c; } });
 /* ---------- at home: equipment-free versions of the A–C split ----------
    Bodyweight moves get harder by adding reps, slowing the lowering to 3 seconds, or pausing at the hardest point. */
@@ -454,6 +468,7 @@ const UPGRADES={
   curl:["m_preacher","The pad stops you swinging, and the bottom of each rep, where the biceps is stretched, is where it grows most."],
   pushdown:["ohext","With your arms overhead the biggest part of the triceps gets stretched. A 2023 study found about 40% more growth than pushdowns."],
   cablecrunch:["m_abcrunch","The machine guides the path, so the form takes care of itself. No mirror needed."],
+  lunge:["bss","Your grip ran out before your legs did on walking lunges. Here you hold one dumbbell at your chest with both hands, so your legs set the limit, and you can stop any time by putting the back foot down."],
   cablerow:["m_csrow","Your chest stays on the pad, so there's no rocking and your lower back is out of it. The back does the work."]
 };
 const planSwaps=()=>S.settings?.planSwaps||{};
@@ -482,7 +497,7 @@ async function writeSettings(){
 }
 /* Danny's own gym, from his "Gym Equipment List" sheet (Nov 2026). Applied once on each device;
    after that My gym is his to edit. Standard items cover most of it; the rest are named machines. */
-const MY_GYM_V="2026-11";
+const MY_GYM_V="2026-12"; /* Dec 2026: adds the hack squat machine he spotted */
 const MY_GYM_EXTRA=[["g_isoincline","Iso-lateral incline chest press"],["g_lyingpress","Lying chest press (plate-loaded)"],["g_convpress","Converging chest press"],
   ["g_dipmachine","Seated dip machine"],["g_curlmachine","Biceps curl machine"],["g_preacher","Preacher curl (plate-loaded)"],["g_isopull","Iso-lateral pulldown / high row"],
   ["g_csrow","Chest-supported row"],["g_adductor","Hip adductor"],["g_abductor","Hip abductor"],["g_seatedcalf","Seated calf raise"],["g_abcrunch","Ab crunch machine"],

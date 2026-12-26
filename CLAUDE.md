@@ -242,3 +242,5 @@ changed (weight moved, slipped, new, or weight goes up next time); lifts that ju
 track" with that advice said once. Block goals moved from Overview to Lifts (`goalsCard`).
 
 v3.22.1: sync no longer stops at the first failure (`runSync` in store.js): docs go before photos, each item is tried on its own, and the last error shows in Backup & sync. A progress photo that kept getting a 400 from Storage had held back every workout from Dec 12 on. Photos are copied into memory before upload (iOS IndexedDB blobs), empty ones are skipped.
+
+v3.23.0: walking lunges → Bulgarian split squat (one dumbbell at the chest, so grip stops limiting the legs) via `UPGRADES.lunge`; new `smithsplit` (safety-stop and wrist-twist cues) and `hacksquat` (new equipment item, `MY_GYM_V` 2026-12 adds it) offered first in Swap. Photos are now stored in IndexedDB as bytes (`buf`), not Blobs: iOS returned the old Blobs empty, which is why check-in photos got a 400 and never uploaded; `blobBytes` reads either.
